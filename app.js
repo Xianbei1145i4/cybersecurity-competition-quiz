@@ -1,7 +1,7 @@
 "use strict";
 (function(){
   var EXTRA = window.EXTRA_DATA || {
-    extraBank: [], roleMap: {}, examSets: [], cmdDrills: [], sevenDayPlan: [], preExamChecklist: []
+    extraBank: [], roleMap: {}, examSets: [], cmdDrills: [], sevenDayPlan: [], preExamChecklist: [], studyLinks: []
   };
   var LETTERS = ["A","B","C","D","E","F"];
   var STORE_KEY = "netsec-quiz-static-v1";
@@ -68,6 +68,7 @@
       theme: "auto",
       planDone: [],
       preExamDone: [],
+      linksDone: [],
       cmdDone: {},
       examHistory: []
     };
@@ -91,6 +92,7 @@
     d.theme = (p.theme === "dark" || p.theme === "light" || p.theme === "auto") ? p.theme : "auto";
     d.planDone = Array.isArray(p.planDone) ? p.planDone : [];
     d.preExamDone = Array.isArray(p.preExamDone) ? p.preExamDone : [];
+    d.linksDone = Array.isArray(p.linksDone) ? p.linksDone : [];
     d.cmdDone = p.cmdDone && typeof p.cmdDone === "object" ? p.cmdDone : {};
     d.examHistory = Array.isArray(p.examHistory) ? p.examHistory.slice(0, 30) : [];
     return d;
@@ -215,6 +217,7 @@
   var copiedCmd = "";
   var cmdFilterTask = "all";
   var cmdUi = {};
+  var resTab = "all";
   var examTimerId = null;
 
   function clearExamTimer(){
@@ -515,6 +518,7 @@
       "基础题掌握：" + st.bank.masteredKeys.length + "/" + DATA.bank.length + " | 参考题库：" + st.tiku.masteredKeys.length + "/" + DATA.tiku.length + " | 情景题：" + st.scenario.masteredKeys.length + "/" + DATA.scenarios.length,
       "命令行手敲掌握：" + cmdOk + "/" + EXTRA.cmdDrills.length,
       "7天计划打卡：" + store.planDone.length + "/" + EXTRA.sevenDayPlan.length + " 天 | 赛前核对：" + store.preExamDone.length + "/" + preTotal + " 项",
+      "靶场学习打卡：" + store.linksDone.length + "/" + (EXTRA.studyLinks || []).length + " 项",
       "最近模考：" + (lastExam ? lastExam.title + " " + lastExam.right + "/" + lastExam.total + "（用时 " + fmtTime(lastExam.elapsedSec) + "）" : "暂无记录")
     ];
     return lines.join("\n");
@@ -527,6 +531,7 @@
     var cmdOk = Object.keys(store.cmdDone).filter(function(k){ return store.cmdDone[k]; }).length;
     var checklistTotal = DATA.checklistGroups.reduce(function(n,g){ return n + g.items.length; }, 0);
     var preTotal = EXTRA.preExamChecklist.reduce(function(n,g){ return n + g.items.length; }, 0);
+    var studyTotal = (EXTRA.studyLinks || []).length;
     var lastRun = store.scenario.lastRun;
     var themeLabel = store.theme === "dark" ? "外观:深色" : store.theme === "light" ? "外观:浅色" : "外观:自动";
 
@@ -571,6 +576,8 @@
     h += '<div class="stack mt3">'
       + '<button type="button" class="entry entry-solid" data-act="plan"><b>7 天逐日冲刺打卡表 · 已完成 ' + store.planDone.length + '/' + EXTRA.sevenDayPlan.length + ' 天 →</b>'
       + '<span>每天 ≤ 2 小时，按你（Web/加固）与队友（提权/取证）拆好每日任务、验收标准与一键跳练</span></button>'
+      + '<button type="button" class="entry entry-outline" data-act="resources"><b>THM / CTFShow 推荐靶场与学习路线 · 已打卡 ' + store.linksDone.length + '/' + studyTotal + ' →</b>'
+      + '<span>TryHackMe 提权·取证·SOC 房间 + CTFShow / PortSwigger Web 路线，按双人分工直达开练</span></button>'
       + '<button type="button" class="entry entry-outline" data-act="preexam"><b>赛前一天与阜阳技术说明会清单 · ' + store.preExamDone.length + '/' + preTotal + ' →</b>'
       + '<span>证件违禁红线、技术说明会必问 5 件事、临场 3 条保命铁律</span></button>'
       + '</div>';
@@ -978,6 +985,57 @@
     return h;
   }
 
+  /* ---------- study links & lab recommendations ---------- */
+  function resourcesHtml(){
+    var allLinks = EXTRA.studyLinks || [];
+    var total = allLinks.length;
+    var done = store.linksDone.length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var filtered = allLinks.filter(function(item){
+      if(resTab === "todo") return store.linksDone.indexOf(item.id) < 0;
+      if(resTab === "A" || resTab === "B" || resTab === "AB") return item.role === resTab;
+      return true;
+    });
+
+    var h = '<div class="topbar"><button type="button" class="back" data-act="home" aria-label="返回首页">← 返回</button>'
+      + '<h2>THM / CTFShow 推荐靶场与路线</h2><span class="spacer"></span></div>';
+
+    h += '<div class="card mt4"><div class="row-between">'
+      + '<p class="term" style="font-size:1.35rem;font-weight:700;margin:0">' + done + '<span class="sm dim"> / ' + total + ' 项已打卡</span></p>'
+      + '<span class="tag">' + roleLabel(store.role) + '</span></div>'
+      + progressBar(pct, "推荐靶场完成进度")
+      + '<p class="xs dim lh mt3" style="margin-bottom:0">为双人赛程精选：你主走 CTFShow / PortSwigger / THM Web 线，队友主走 TryHackMe SOC / 提权 / Volatility / Wireshark 线；每刷通一间直接打勾记录。</p></div>';
+
+    h += '<div class="tabs">';
+    [["all","全部 (" + total + ")"],["A","选手 A · Web"],["B","选手 B · THM 提权取证"],["AB","双人共修"],["todo","仅看未打卡"]].forEach(function(pair){
+      h += '<button type="button" class="tab' + (resTab === pair[0] ? " active" : "") + '" data-act="res-tab" data-tab="' + pair[0] + '">' + pair[1] + '</button>';
+    });
+    h += '</div>';
+
+    if(!filtered.length){
+      h += '<p class="dim lh" style="text-align:center;margin-top:2rem">当前筛选下没有未打卡条目了，去「全部」看看或者准备模拟卷吧。</p>';
+    }else{
+      h += '<div class="stack mt4">';
+      filtered.forEach(function(item){
+        var checked = store.linksDone.indexOf(item.id) >= 0;
+        var safeUrl = /^https:\/\//i.test(item.url) ? item.url : "#";
+        h += '<article class="card check-item' + (checked ? " done" : "") + '">'
+          + '<div class="row-between"><div class="flex-wrap">'
+          + '<span class="tag">' + esc(item.platform) + '</span>'
+          + roleTagHtml(item.role)
+          + '<span class="tag tag-hot">' + esc(item.match) + '</span>'
+          + '</div></div>'
+          + '<label class="mt2"><input type="checkbox" data-link-done="' + esc(item.id) + '"' + (checked ? " checked" : "") + ' />'
+          + '<span class="t">' + esc(item.title) + (checked ? ' <span class="sm accent" style="font-weight:600;text-decoration:none">已打卡 ✓</span>' : '') + '</span></label>'
+          + '<p class="sm dim lh mt2" style="margin-bottom:0">' + esc(item.desc) + '</p>'
+          + '<a class="btn btn-outline btn-inline mt3" href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer">打开学习 ↗</a>'
+          + '</article>';
+      });
+      h += '</div>';
+    }
+    return h;
+  }
+
   /* ---------- unified wrong / bookmarks ---------- */
   function reviewHtml(kind){
     var isWrong = kind === "wrong";
@@ -1133,6 +1191,7 @@
     else if(view.kind === "exams") h += examsHtml();
     else if(view.kind === "cmds") h += cmdsHtml();
     else if(view.kind === "plan") h += planHtml();
+    else if(view.kind === "resources") h += resourcesHtml();
     else if(view.kind === "preexam") h += preExamHtml();
     else if(view.kind === "wrong") h += reviewHtml("wrong");
     else if(view.kind === "bookmarks") h += reviewHtml("bookmarks");
@@ -1205,6 +1264,8 @@
     else if(act === "exams") go({ kind:"exams" });
     else if(act === "cmds") go({ kind:"cmds" });
     else if(act === "plan") go({ kind:"plan" });
+    else if(act === "resources"){ resTab = store.role === "all" ? "all" : store.role; go({ kind:"resources" }); }
+    else if(act === "res-tab"){ resTab = el.getAttribute("data-tab") || "all"; render(); }
     else if(act === "preexam") go({ kind:"preexam" });
     else if(act === "wrong"){ wrongTab = "all"; go({ kind:"wrong" }); }
     else if(act === "wrong-tab"){ wrongTab = el.getAttribute("data-tab") || "all"; render(); }
@@ -1374,6 +1435,13 @@
       var pei = store.preExamDone.indexOf(peKey);
       if(e.target.checked && pei < 0) store.preExamDone.push(peKey);
       if(!e.target.checked && pei >= 0) store.preExamDone.splice(pei, 1);
+      save(); render(); return;
+    }
+    var lKey = e.target.getAttribute("data-link-done");
+    if(lKey){
+      var li = store.linksDone.indexOf(lKey);
+      if(e.target.checked && li < 0) store.linksDone.push(lKey);
+      if(!e.target.checked && li >= 0) store.linksDone.splice(li, 1);
       save(); render();
     }
   });

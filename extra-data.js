@@ -1081,5 +1081,194 @@ window.EXTRA_DATA = {
         { key: "pre-final15", label: "留最后 15 分钟统一收口：核对 flag 下划线/空格格式、复检所有服务与加固 Check 状态" }
       ]
     }
+  ],
+
+  // 推荐在线靶场与学习路线（TryHackMe / CTFShow / PortSwigger，按双人分工精选 20 项）
+  studyLinks: [
+    // --- 选手 A：Web / CTFShow / THM Web 专项 ---
+    {
+      id: "link-ctfshow-web",
+      role: "A",
+      platform: "CTFShow",
+      title: "CTFShow · Web 入门题库",
+      url: "https://ctf.show/challenges",
+      match: "任务一源码审计 · 任务三 Web 全栈",
+      desc: "直接对照省赛 PHP 高频题型开刷：信息泄露、SQL 联合/盲注、文件上传绕过、文件包含、命令执行、PHP 弱类型与反序列化。"
+    },
+    {
+      id: "link-thm-jrpentest",
+      role: "A",
+      platform: "TryHackMe",
+      title: "TryHackMe · Jr Penetration Tester Path",
+      url: "https://tryhackme.com/path/outline/jr-penetration-tester",
+      match: "系统性 Web 渗透与漏洞发现路线",
+      desc: "适合选手 A 补齐 Burp / 目录探测 / 认证绕过与基础渗透方法论，和 CTFShow 刷题节奏互补。"
+    },
+    {
+      id: "link-thm-sqli",
+      role: "A",
+      platform: "TryHackMe",
+      title: "TryHackMe · SQL Injection",
+      url: "https://tryhackme.com/room/sqlinjectionlm",
+      match: "任务一 SQLi 溯源 · 任务三联合/盲注",
+      desc: "覆盖常规回显、UNION 联合查询、布尔盲注与时间盲注实操，顺便帮你反向看懂日志里的注入特征。"
+    },
+    {
+      id: "link-thm-upload",
+      role: "A",
+      platform: "TryHackMe",
+      title: "TryHackMe · Upload Vulnerabilities",
+      url: "https://tryhackme.com/room/uploadvulns",
+      match: "任务一上传目录加固 · 任务三绕过",
+      desc: "手把手练客户端过滤、后缀黑名单、MIME 欺骗及文件头绕过，也更能理解为什么 Nginx 必须禁用上传目录解析。"
+    },
+    {
+      id: "link-thm-cmdi",
+      role: "A",
+      platform: "TryHackMe",
+      title: "TryHackMe · Command Injection",
+      url: "https://tryhackme.com/room/oscommandinjection",
+      match: "任务一代码审计 RCE · PHP disable_functions",
+      desc: "结合源码拆解操作系统命令拼接漏洞与常见过滤绕过思路，做代码层修复时心里更有底。"
+    },
+    {
+      id: "link-thm-owasp10",
+      role: "A",
+      platform: "TryHackMe",
+      title: "TryHackMe · OWASP Top 10",
+      url: "https://tryhackme.com/room/owasptop10",
+      match: "Web 常见高危漏洞与修复速览",
+      desc: "集中把注入、失效访问控制、SSRF、不安全反序列化等十大典型风险快速串一遍，考前查漏补缺。"
+    },
+    {
+      id: "link-portswigger",
+      role: "A",
+      platform: "PortSwigger",
+      title: "PortSwigger Web Security Academy",
+      url: "https://portswigger.net/web-security",
+      match: "Web 安全权威免费互动实验库",
+      desc: "全免费且带分步靶机实验；遇到 CTFShow 里某类原理（如 SQLi / 上传 / 越权）卡壳时来这里看图解最清晰。"
+    },
+
+    // --- 选手 B：TryHackMe 提权 / 取证 / 应急专项 ---
+    {
+      id: "link-thm-soc1",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · SOC Level 1 Path",
+      url: "https://tryhackme.com/path/outline/soc-level-1",
+      match: "任务一应急响应 · 任务二取证分析主线",
+      desc: "队友走蓝队/取证线最贴合的一条路：覆盖流量分析、事件日志研判、终端取证与异常驻留排查。"
+    },
+    {
+      id: "link-thm-linuxprivesc",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Linux PrivEsc",
+      url: "https://tryhackme.com/room/linuxprivesc",
+      match: "任务三 sudo -l / SUID / Cron 提权（高频）",
+      desc: "官方题库任务三考了 5 次 sudo、4 次 SUID！这间靶场把 SUID、sudo、Cron、可写脚本提权链路全部练成肌肉记忆。"
+    },
+    {
+      id: "link-thm-linprivesc",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Linux Privilege Escalation (LinPrivEsc)",
+      url: "https://tryhackme.com/room/linprivesc",
+      match: "任务三 Linux 提权实战巩固",
+      desc: "偏实战枚举与快速定位薄弱配置，适合拿来跟上一间交叉巩固，顺便学会如何反过来给靶机取消危险 SUID / sudo。"
+    },
+    {
+      id: "link-thm-winprivesc",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Windows PrivEsc",
+      url: "https://tryhackme.com/room/windows10privesc",
+      match: "世赛选拔 Windows 靶机权限审计",
+      desc: "官方规程内置 Win7 / Server 2016 镜像；提前练熟服务权限、计划任务与自启注册表排查，碰上 Windows 靶机也不慌。"
+    },
+    {
+      id: "link-thm-vol",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Volatility",
+      url: "https://tryhackme.com/room/volatility",
+      match: "任务二内存取证（6 次高频）",
+      desc: "实操从内存镜像提取进程列表、网络外联 C2、命令行痕迹与恶意模块，和考场任务二前四关高度重合。"
+    },
+    {
+      id: "link-thm-vol-ess",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Volatility Essentials",
+      url: "https://tryhackme.com/room/volatilityessentials",
+      match: "Volatility 2/3 插件语法速通",
+      desc: "短平快梳理镜像识别、进程树与内存导出命令参数，时间不够冲刺期优先过这一间。"
+    },
+    {
+      id: "link-thm-wireshark-basics",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Wireshark: The Basics",
+      url: "https://tryhackme.com/room/wiresharkthebasics",
+      match: "任务二流量分析基础 · 过滤语法",
+      desc: "夯实赛场标配 Wireshark 3.6+ 界面的显示过滤、流追踪（Follow TCP/HTTP Stream）与数据包检索。"
+    },
+    {
+      id: "link-thm-wireshark-ta",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Wireshark: Traffic Analysis",
+      url: "https://tryhackme.com/room/wiresharktrafficanalysis",
+      match: "任务二/任务三异常流量与外联溯源（7 次高频）",
+      desc: "从海量 pcap 里快速定位扫描、反弹 Shell、隧道与可疑文件传输，直接贴合任务二流量包还原。"
+    },
+    {
+      id: "link-thm-linux-proc",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Linux Process Analysis",
+      url: "https://tryhackme.com/room/linuxprocessanalysis",
+      match: "任务一异常进程识别与排查",
+      desc: "深入理解 ps、lsof、/proc 目录、持久化进程与伪装名称排查，对标任务一「进程分析」与「持久化清除」。"
+    },
+    {
+      id: "link-thm-linux-fs",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Linux File System Analysis",
+      url: "https://tryhackme.com/room/linuxfilesystemanalysis",
+      match: "任务二磁盘取证 · 持久化自启动（6 次高频）",
+      desc: "围绕日志、时间线、计划任务、服务文件与隐藏文件展开系统排查，精准命中任务一/二持久化关卡。"
+    },
+    {
+      id: "link-thm-win-evtx",
+      role: "B",
+      platform: "TryHackMe",
+      title: "TryHackMe · Windows Event Logs",
+      url: "https://tryhackme.com/room/windowseventlogs",
+      match: "Windows 4624/4625/4720/4688/7045 事件溯源",
+      desc: "专练用事件日志按 ID 查登录爆破、新建后门账号、进程创建与新装服务，补强 Windows 应急短板。"
+    },
+
+    // --- 双人共修：蓝队端到端调查 ---
+    {
+      id: "link-thm-linux-endpoint",
+      role: "AB",
+      platform: "TryHackMe",
+      title: "TryHackMe · Linux Endpoint Investigation Module",
+      url: "https://tryhackme.com/module/linux-endpoint-investigation",
+      match: "双人端到端 Linux 入侵复盘",
+      desc: "把 Linux 文件系统、进程、日志和痕迹清除串联成完整应急流程，适合两人赛前一起过一遍建立共同语言。"
+    },
+    {
+      id: "link-thm-wireshark-ops",
+      role: "AB",
+      platform: "TryHackMe",
+      title: "TryHackMe · Wireshark: Packet Operations",
+      url: "https://tryhackme.com/room/wiresharkpacketoperations",
+      match: "任务二/任务三进阶统计与对象导出",
+      desc: "进阶练统计会话、过滤操作符组合与命令行/GUI 还原导出，谁做流量题卡住了都可以随时救急。"
+    }
   ]
 };
