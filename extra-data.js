@@ -518,8 +518,8 @@ window.EXTRA_DATA = {
     "net-route-1": "AB", "net-port-1": "AB", "net-judge-1": "AB", "net-ospf-1": "AB",
     // scenarios (12)
     "sc-ir-order": "AB", "sc-webshell": "A", "sc-proc-port": "B", "sc-log-timeline": "A",
-    "sc-mem-order": "B", "sc-pcap": "B", "sc-fw-acl": "AB", "sc-vlan-acl": "AB",
-    "sc-mysql-hard": "A", "sc-ssh-hard": "B", "sc-win-evtx": "B", "sc-integrity": "A",
+    "sc-mem-forensics": "B", "sc-pcap": "B", "sc-firewall": "AB", "sc-vlan-acl": "AB",
+    "sc-mysql": "A", "sc-ssh": "B", "sc-win-event": "B", "sc-hash-integrity": "A",
     // tiku task1 (15)
     "tk1-attack-source": "A", "tk1-sqli-type": "A", "tk1-upload-locate": "A",
     "tk1-abnormal-process": "B", "tk1-code-audit-rce": "A", "tk1-persistence-clean": "B",
@@ -685,7 +685,7 @@ window.EXTRA_DATA = {
       prompt: "从当前目录 access.log 提取第一列客户端 IP，去重计数并按从大到小排序，取前 20 名。",
       hint: "组合 awk '{print $1}'、sort、uniq -c、sort -nr 和 head",
       answer: "awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -n 20",
-      mustTokens: [["awk"], ["$1"], ["access.log"], ["sort"], ["uniq"], ["-c"], ["-nr", "-rn", "-n", "-r"], ["head"]],
+      mustTokens: [["awk"], ["$1"], ["access.log"], ["sort"], ["uniq"], ["-c"], ["-nr", "-rn", "-r"], ["head"]],
       explain: "先 sort 把相同 IP 排一起，uniq -c 才不会漏统计；再用 sort -nr 按数值降序排列。"
     },
     {
@@ -740,7 +740,7 @@ window.EXTRA_DATA = {
       prompt: "用一条 ps 命令查看全部进程、命令行、CPU/内存占用并显示父子进程树结构。",
       hint: "ps auxf 或 ps -ef --forest",
       answer: "ps auxf",
-      mustTokens: [["ps"], ["auxf", "axuf", "f", "--forest"]],
+      mustTokens: [["ps"], ["auxf", "axuf", "faux", "--forest", "-H"]],
       explain: "加了 f 可以一眼看出是不是 nginx / php-fpm / tomcat 下面挂着奇怪的 sh 或 /tmp 二进制。"
     },
     {
@@ -907,7 +907,7 @@ window.EXTRA_DATA = {
       prompt: "对 attach.jpg 检查元数据（exiftool）并用 binwalk 分析是否藏有夹带文件，如需自动拆包加什么参数？",
       hint: "binwalk -e attach.jpg（可先 exiftool attach.jpg 看备注）",
       answer: "binwalk -e attach.jpg",
-      mustTokens: [["binwalk", "foremost"], ["-e", "-Me", "-dd", "attach.jpg"], ["attach.jpg"]],
+      mustTokens: [["binwalk", "foremost"], ["-e", "-Me", "-dd", "-i"], ["attach.jpg"]],
       explain: "图片尾部追加 zip、PNG 藏文件或 GIF 异常帧时，binwalk -e 能立刻拆出隐藏内容；LSB 隐写则补用 zsteg（PNG）或 Stegsolve。"
     },
 
@@ -1269,6 +1269,79 @@ window.EXTRA_DATA = {
       url: "https://tryhackme.com/room/wiresharkpacketoperations",
       match: "任务二/任务三进阶统计与对象导出",
       desc: "进阶练统计会话、过滤操作符组合与命令行/GUI 还原导出，谁做流量题卡住了都可以随时救急。"
+    }
+  ],
+
+  // Bilibili 备赛视频课（按任务一/二/三分组，仅收录已核实公开链接）
+  videoGroups: [
+    {
+      id: "task1",
+      title: "任务一 · 事件响应与安全加固",
+      subtitle: "聚焦蓝队日志溯源、入侵排查、WebShell/后门清理与服务无损加固"
+    },
+    {
+      id: "task2",
+      title: "任务二 · 数字取证",
+      subtitle: "聚焦内存镜像、磁盘时间线、流量分析与电子证据完整性固定"
+    },
+    {
+      id: "task3",
+      title: "任务三 · CTF 夺旗实战",
+      subtitle: "聚焦省赛高频 Web 攻防（注入/上传/包含/RCE/代码审计）与 Misc 隐写编码"
+    }
+  ],
+  videoCourses: [
+    {
+      id: "vid-hw-redblue",
+      task: "task1",
+      role: "AB",
+      title: "HW红蓝攻防教程",
+      url: "https://www.bilibili.com/video/BV1sZ421v7Fv/",
+      taskLabel: "任务一 · 事件响应与安全加固（日志溯源 / 应急处置 / 防御加固）",
+      audience: "双人共修：选手 A 重点看 Web 攻击日志识别、漏洞排查与防御加固；选手 B 重点看入侵链路还原、异常进程排查与持久化清除。",
+      episodes: "按选集目录挑看：蓝队应急响应流程、Web/系统日志研判、WebShell 与恶意后门清理、Linux/Windows 持久化排查及防火墙加固相关分集（冲刺期建议 1.5x 倍速定向补漏，不必从头刷全集）。",
+      practiceAct: "tiku",
+      practiceArg: "task1",
+      practiceLabel: "看完刷任务一（15 关）"
+    },
+    {
+      id: "vid-forensics",
+      task: "task2",
+      role: "B",
+      title: "计算机取证",
+      url: "https://www.bilibili.com/video/BV1JT4y1M7gD",
+      taskLabel: "任务二 · 数字取证（磁盘 / 内存 / 流量 / 电子证据固定）",
+      audience: "选手 B（提权 / 取证主力）必看；选手 A 可速览电子证据保护、哈希固定与取证规范小节，便于双人对齐报告格式。",
+      episodes: "按选集目录挑看：电子证据固定与哈希校验、磁盘镜像与文件系统时间线分析、已删除文件恢复、内存取证及日志/流量取证对应分集（跳过纯法规概念铺垫，看完立刻上手练命令）。",
+      practiceAct: "tiku",
+      practiceArg: "task2",
+      practiceLabel: "看完刷任务二（14 关）"
+    },
+    {
+      id: "vid-ctf-intro",
+      task: "task3",
+      role: "B",
+      title: "CTF入门系统教程",
+      url: "https://www.bilibili.com/video/BV1rk4y1p7wd/",
+      taskLabel: "任务三 · CTF（Misc 隐写 / 编码脚本 / 流量还原 / 提权思路）",
+      audience: "选手 B 重点看 Misc 隐写、编码解码、流量还原与综合解题套路；选手 A 可速览 CTF 整体节奏与基础工具链。",
+      episodes: "按选集目录挑看：CTF 题型导览、常见编码与离线脚本（Base/Hex/XOR）、文件结构与图片隐写（文件头/binwalk/LSB）及流量包还原相关分集（冲刺期先跳过高难 Pwn/密码学章节）。",
+      practiceAct: "tiku",
+      practiceArg: "task3",
+      practiceLabel: "看完刷任务三（15 关）"
+    },
+    {
+      id: "vid-web-intro",
+      task: "task3",
+      role: "A",
+      title: "web安全入门",
+      url: "https://www.bilibili.com/video/BV1rq4y1V7yf/",
+      taskLabel: "任务三 · CTF（Web 攻防）兼顾 任务一 · Web 代码审计与加固",
+      audience: "选手 A（Web / CTFShow / 代码加固主力）必看；选手 B 可选看文件上传与命令执行原理，反过来更好做蓝队日志研判。",
+      episodes: "按选集目录挑看：信息泄露（源码/.git）、SQL 注入（联合查询/盲注）、文件上传绕过、文件包含（LFI）、命令执行（RCE）及 PHP 审计基础分集，每看完一类直接刷对应专项题。",
+      practiceAct: "category",
+      practiceArg: "Web 安全",
+      practiceLabel: "看完刷 Web 专项"
     }
   ]
 };

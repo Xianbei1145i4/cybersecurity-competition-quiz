@@ -1,7 +1,7 @@
 "use strict";
 (function(){
   var EXTRA = window.EXTRA_DATA || {
-    extraBank: [], roleMap: {}, examSets: [], cmdDrills: [], sevenDayPlan: [], preExamChecklist: [], studyLinks: []
+    extraBank: [], roleMap: {}, examSets: [], cmdDrills: [], sevenDayPlan: [], preExamChecklist: [], studyLinks: [], videoGroups: [], videoCourses: []
   };
   var LETTERS = ["A","B","C","D","E","F"];
   var STORE_KEY = "netsec-quiz-static-v1";
@@ -57,6 +57,14 @@
   }
 
   /* ---------- local progress (backward compatible with v1) ---------- */
+  function uniqStr(arr){
+    if(!Array.isArray(arr)) return [];
+    var seen = {}, out = [];
+    arr.forEach(function(v){
+      if(typeof v === "string" && v && !seen[v]){ seen[v] = true; out.push(v); }
+    });
+    return out;
+  }
   function emptyStore(){
     return {
       v: 1,
@@ -69,6 +77,7 @@
       planDone: [],
       preExamDone: [],
       linksDone: [],
+      videoDone: [],
       cmdDone: {},
       examHistory: []
     };
@@ -78,7 +87,7 @@
     if(!p || typeof p !== "object") return d;
     if(p.bank && typeof p.bank === "object"){
       d.bank.attempts = p.bank.attempts && typeof p.bank.attempts === "object" ? p.bank.attempts : {};
-      d.bank.bookmarks = Array.isArray(p.bank.bookmarks) ? p.bank.bookmarks : [];
+      d.bank.bookmarks = uniqStr(p.bank.bookmarks);
     }
     if(p.scenario && typeof p.scenario === "object"){
       d.scenario.attempts = p.scenario.attempts && typeof p.scenario.attempts === "object" ? p.scenario.attempts : {};
@@ -87,12 +96,13 @@
     if(p.tiku && typeof p.tiku === "object"){
       d.tiku.attempts = p.tiku.attempts && typeof p.tiku.attempts === "object" ? p.tiku.attempts : {};
     }
-    d.checklist = Array.isArray(p.checklist) ? p.checklist : [];
+    d.checklist = uniqStr(p.checklist);
     d.role = (p.role === "A" || p.role === "B" || p.role === "all") ? p.role : "all";
     d.theme = (p.theme === "dark" || p.theme === "light" || p.theme === "auto") ? p.theme : "auto";
-    d.planDone = Array.isArray(p.planDone) ? p.planDone : [];
-    d.preExamDone = Array.isArray(p.preExamDone) ? p.preExamDone : [];
-    d.linksDone = Array.isArray(p.linksDone) ? p.linksDone : [];
+    d.planDone = uniqStr(p.planDone);
+    d.preExamDone = uniqStr(p.preExamDone);
+    d.linksDone = uniqStr(p.linksDone);
+    d.videoDone = uniqStr(p.videoDone);
     d.cmdDone = p.cmdDone && typeof p.cmdDone === "object" ? p.cmdDone : {};
     d.examHistory = Array.isArray(p.examHistory) ? p.examHistory.slice(0, 30) : [];
     return d;
@@ -218,6 +228,7 @@
   var cmdFilterTask = "all";
   var cmdUi = {};
   var resTab = "all";
+  var videoTab = "all";
   var examTimerId = null;
 
   function clearExamTimer(){
@@ -255,6 +266,7 @@
       examId: opts.examId || null,
       durationSec: opts.durationSec || 0,
       startedAt: Date.now(),
+      elapsedSec: 0,
       endsAt: opts.timed ? Date.now() + (opts.durationSec || 1800) * 1000 : 0,
       answers: {},
       confirmSubmit: false,
@@ -330,14 +342,14 @@
     });
   }
 
-  function startTiku(taskId, customKeys){
+  function startTiku(taskId, customKeys, customTitle, retryMetaOverride){
     var task = DATA.tikuTasks.filter(function(t){ return t.id === taskId; })[0];
     if(!task) return;
     var keys = customKeys || DATA.tiku.filter(function(q){ return q.task === taskId; }).map(function(q){ return q.qkey; });
     startSession({
-      title: task.title,
+      title: customTitle || task.title,
       items: keys.map(function(k){ return { bucket:"tiku", qkey:k }; }),
-      retryMeta: { kind:"tiku", taskId:taskId }
+      retryMeta: retryMetaOverride || { kind:"tiku", taskId:taskId }
     });
   }
 
@@ -376,6 +388,7 @@
   }
 
   function choose(idx){
+    if(!session) return;
     var q = currentQuestion();
     if(!q) return;
     if(session.timed){
@@ -417,6 +430,7 @@
   function nextQuestion(){
     if(!session || session.timed) return;
     if(session.idx + 1 >= session.items.length){
+      session.elapsedSec = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
       if(session.retryMeta && session.retryMeta.kind === "scenario" && session.items.length === DATA.scenarios.length){
         store.scenario.lastRun = { total:session.items.length, correct:session.right, finishedAt:Date.now() };
         save();
@@ -459,6 +473,7 @@
     });
     session.breakdown = groups;
     var elapsedSec = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
+    session.elapsedSec = elapsedSec;
     if(session.examId){
       store.examHistory.unshift({
         id: session.examId,
@@ -482,14 +497,32 @@
       .replace(/\s+/g, " ")
       .trim();
   }
+  function extractShortFlags(norm){
+    var flags = {};
+    norm.split(" ").forEach(function(part){
+      if(/^-[a-zA-Z]+$/.test(part)){
+        for(var i = 1; i < part.length; i++) flags[part.charAt(i)] = true;
+      }
+    });
+    return flags;
+  }
   function checkCommand(rawInput, drill){
     var norm = normalizeCmd(rawInput);
     if(!norm) return { ok:false, msg:"先敲入命令再点校验（记不住可以点「看提示」）。" };
     var missing = [];
     var normLower = norm.toLowerCase();
+    var shortFlags = extractShortFlags(norm);
     drill.mustTokens.forEach(function(group){
       var matched = group.some(function(tok){
         if(norm.indexOf(tok) >= 0) return true;
+        // Pure combined short flags like -inE / -tulnp: allow any letter order or split flags (-i -n -E), keeping case-sensitivity
+        if(/^-[a-zA-Z]{2,}$/.test(tok)){
+          var allPresent = true;
+          for(var i = 1; i < tok.length; i++){
+            if(!shortFlags[tok.charAt(i)]){ allPresent = false; break; }
+          }
+          if(allPresent) return true;
+        }
         // Flags like -I / -E can be case-sensitive; non-flag paths/cmds allow case-insensitive match
         if(tok.charAt(0) !== "-" && normLower.indexOf(tok.toLowerCase()) >= 0) return true;
         return false;
@@ -518,7 +551,7 @@
       "基础题掌握：" + st.bank.masteredKeys.length + "/" + DATA.bank.length + " | 参考题库：" + st.tiku.masteredKeys.length + "/" + DATA.tiku.length + " | 情景题：" + st.scenario.masteredKeys.length + "/" + DATA.scenarios.length,
       "命令行手敲掌握：" + cmdOk + "/" + EXTRA.cmdDrills.length,
       "7天计划打卡：" + store.planDone.length + "/" + EXTRA.sevenDayPlan.length + " 天 | 赛前核对：" + store.preExamDone.length + "/" + preTotal + " 项",
-      "靶场学习打卡：" + store.linksDone.length + "/" + (EXTRA.studyLinks || []).length + " 项",
+      "靶场学习打卡：" + store.linksDone.length + "/" + (EXTRA.studyLinks || []).length + " 项 | B站视频课打卡：" + store.videoDone.length + "/" + (EXTRA.videoCourses || []).length + " 门",
       "最近模考：" + (lastExam ? lastExam.title + " " + lastExam.right + "/" + lastExam.total + "（用时 " + fmtTime(lastExam.elapsedSec) + "）" : "暂无记录")
     ];
     return lines.join("\n");
@@ -532,6 +565,7 @@
     var checklistTotal = DATA.checklistGroups.reduce(function(n,g){ return n + g.items.length; }, 0);
     var preTotal = EXTRA.preExamChecklist.reduce(function(n,g){ return n + g.items.length; }, 0);
     var studyTotal = (EXTRA.studyLinks || []).length;
+    var videoTotal = (EXTRA.videoCourses || []).length;
     var lastRun = store.scenario.lastRun;
     var themeLabel = store.theme === "dark" ? "外观:深色" : store.theme === "light" ? "外观:浅色" : "外观:自动";
 
@@ -576,6 +610,8 @@
     h += '<div class="stack mt3">'
       + '<button type="button" class="entry entry-solid" data-act="plan"><b>7 天逐日冲刺打卡表 · 已完成 ' + store.planDone.length + '/' + EXTRA.sevenDayPlan.length + ' 天 →</b>'
       + '<span>每天 ≤ 2 小时，按你（Web/加固）与队友（提权/取证）拆好每日任务、验收标准与一键跳练</span></button>'
+      + '<button type="button" class="entry entry-outline" data-act="videos"><b>Bilibili 备赛视频课 · 已打卡 ' + store.videoDone.length + '/' + videoTotal + ' →</b>'
+      + '<span>按任务一事件响应 / 任务二数字取证 / 任务三 CTF 分组，标注适合谁看、看哪几集与对应任务</span></button>'
       + '<button type="button" class="entry entry-outline" data-act="resources"><b>THM / CTFShow 推荐靶场与学习路线 · 已打卡 ' + store.linksDone.length + '/' + studyTotal + ' →</b>'
       + '<span>TryHackMe 提权·取证·SOC 房间 + CTFShow / PortSwigger Web 路线，按双人分工直达开练</span></button>'
       + '<button type="button" class="entry entry-outline" data-act="preexam"><b>赛前一天与阜阳技术说明会清单 · ' + store.preExamDone.length + '/' + preTotal + ' →</b>'
@@ -763,9 +799,10 @@
 
   /* ---------- summary ---------- */
   function summaryHtml(){
+    if(!session) return homeHtml();
     var total = session.items.length;
     var pct = total ? Math.round(session.right / total * 100) : 0;
-    var elapsed = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
+    var elapsed = session.elapsedSec || Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
     var h = '<div style="padding-top:1.5rem"><p class="term sm dim" style="margin:0">'
       + esc(session.title) + (session.autoSubmitted ? " · 时间到自动交卷" : " · 完成") + '</p>'
       + '<p class="score">' + session.right + '<small> / ' + total + ' 对（' + pct + '%）</small></p>'
@@ -890,14 +927,26 @@
     }
     if(ui.showAns){
       h += '<div class="cmd mt2"><code>' + esc(d.answer) + '</code>'
-        + '<button type="button" data-act="copy" data-cmd="' + esc(d.answer) + '">复制</button></div>'
+        + '<button type="button" data-act="copy" data-cmd="' + esc(d.answer) + '" data-cmd-id="' + esc(d.id) + '">' + (copiedCmd === d.answer ? "已复制 ✓" : "复制") + '</button></div>'
         + '<p class="xs dim lh mt2" style="margin-bottom:0"><span class="term accent">解析：</span>' + esc(d.explain) + '</p>';
     }
     return h;
   }
 
-  function cmdsHtml(){
+  function cmdProgressInnerHtml(){
     var masteredCnt = EXTRA.cmdDrills.filter(function(d){ return !!store.cmdDone[d.id]; }).length;
+    return '<div class="row-between">'
+      + '<p class="term" style="font-size:1.35rem;font-weight:700;margin:0">' + masteredCnt + '<span class="sm dim"> / ' + EXTRA.cmdDrills.length + ' 条已掌握</span></p>'
+      + '<span class="tag">' + roleLabel(store.role) + '</span></div>'
+      + progressBar(EXTRA.cmdDrills.length ? Math.round(masteredCnt / EXTRA.cmdDrills.length * 100) : 0, "命令掌握进度")
+      + '<p class="xs dim lh mt3" style="margin-bottom:0">考场物理断网且不能自带参考文档，靠输入核心参数做肌肉记忆校验（支持等价写法如 grep -Eni 与 -inE）。</p>';
+  }
+  function updateCmdProgress(){
+    var el = document.getElementById("cmd-progress");
+    if(el) el.innerHTML = cmdProgressInnerHtml();
+  }
+
+  function cmdsHtml(){
     var items = EXTRA.cmdDrills.filter(function(d){
       if(!roleMatches(d.role, store.role)) return false;
       if(cmdFilterTask === "todo") return !store.cmdDone[d.id];
@@ -906,11 +955,7 @@
     });
     var h = '<div class="topbar"><button type="button" class="back" data-act="home" aria-label="返回首页">← 返回</button>'
       + '<h2>断网命令行手敲特训</h2><span class="spacer"></span></div>';
-    h += '<div class="card mt4"><div class="row-between">'
-      + '<p class="term" style="font-size:1.35rem;font-weight:700;margin:0">' + masteredCnt + '<span class="sm dim"> / ' + EXTRA.cmdDrills.length + ' 条已掌握</span></p>'
-      + '<span class="tag">' + roleLabel(store.role) + '</span></div>'
-      + progressBar(EXTRA.cmdDrills.length ? Math.round(masteredCnt / EXTRA.cmdDrills.length * 100) : 0, "命令掌握进度")
-      + '<p class="xs dim lh mt3" style="margin-bottom:0">考场物理断网且不能自带参考文档，靠输入核心参数做肌肉记忆校验（支持等价写法如 grep -Eni 与 -inE）。</p></div>';
+    h += '<div class="card mt4" id="cmd-progress">' + cmdProgressInnerHtml() + '</div>';
 
     h += '<div class="tabs">';
     [["all","全部"],["task1","任务一·响应加固"],["task2","任务二·数字取证"],["task3","任务三·CTF排查"],["todo","仅看未掌握"]].forEach(function(pair){
@@ -948,7 +993,7 @@
       var checked = store.planDone.indexOf(d.day) >= 0;
       h += '<article class="card check-item' + (checked ? " done" : "") + '">'
         + '<label><input type="checkbox" data-plan="' + d.day + '"' + (checked ? " checked" : "") + ' />'
-        + '<span class="t">' + esc(d.title) + (checked ? ' <span class="sm accent">已完成 ✓</span>' : '') + '</span></label>'
+        + '<span><span class="t">' + esc(d.title) + '</span>' + (checked ? '<span class="done-badge">已完成 ✓</span>' : '') + '</span></label>'
         + '<p class="sm lh mt2"><span class="term accent" style="font-weight:700">目标：</span>' + esc(d.goal) + '</p>'
         + '<div class="role-box' + (store.role === "A" ? " highlight" : "") + '"><span class="term xs tag-a">选手 A（你 · Web/加固）</span><br>' + esc(d.roleA) + '</div>'
         + '<div class="role-box' + (store.role === "B" ? " highlight" : "") + '"><span class="term xs tag-b">选手 B（队友 · 提权/取证）</span><br>' + esc(d.roleB) + '</div>'
@@ -1026,12 +1071,86 @@
           + '<span class="tag tag-hot">' + esc(item.match) + '</span>'
           + '</div></div>'
           + '<label class="mt2"><input type="checkbox" data-link-done="' + esc(item.id) + '"' + (checked ? " checked" : "") + ' />'
-          + '<span class="t">' + esc(item.title) + (checked ? ' <span class="sm accent" style="font-weight:600;text-decoration:none">已打卡 ✓</span>' : '') + '</span></label>'
+          + '<span><span class="t">' + esc(item.title) + '</span>' + (checked ? '<span class="done-badge">已打卡 ✓</span>' : '') + '</span></label>'
           + '<p class="sm dim lh mt2" style="margin-bottom:0">' + esc(item.desc) + '</p>'
           + '<a class="btn btn-outline btn-inline mt3" href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer">打开学习 ↗</a>'
           + '</article>';
       });
       h += '</div>';
+    }
+    return h;
+  }
+
+  /* ---------- Bilibili video courses ---------- */
+  function videosHtml(){
+    var allVideos = EXTRA.videoCourses || [];
+    var groups = EXTRA.videoGroups || [
+      { id:"task1", title:"任务一 · 事件响应", subtitle:"" },
+      { id:"task2", title:"任务二 · 数字取证", subtitle:"" },
+      { id:"task3", title:"任务三 · CTF", subtitle:"" }
+    ];
+    var total = allVideos.length;
+    var done = allVideos.filter(function(v){ return store.videoDone.indexOf(v.id) >= 0; }).length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+
+    var h = '<div class="topbar"><button type="button" class="back" data-act="home" aria-label="返回首页">← 返回</button>'
+      + '<h2>Bilibili 备赛视频课</h2><span class="spacer"></span></div>';
+
+    h += '<div class="card mt4"><div class="row-between">'
+      + '<p class="term" style="font-size:1.35rem;font-weight:700;margin:0">' + done + '<span class="sm dim"> / ' + total + ' 门已打卡</span></p>'
+      + '<span class="tag">' + roleLabel(store.role) + '</span></div>'
+      + progressBar(pct, "B站视频课完成进度")
+      + '<p class="xs dim lh mt3" style="margin-bottom:0">仅收录已核实的 B 站公开教程链接，按任务一事件响应 / 任务二数字取证 / 任务三 CTF 分组；挑看对应分集后勾选打卡（保存在本机 localStorage）。</p></div>';
+
+    h += '<div class="tabs">';
+    [["all","全部 (" + total + ")"],["task1","任务一·事件响应"],["task2","任务二·数字取证"],["task3","任务三·CTF"],["todo","仅看未打卡"]].forEach(function(pair){
+      h += '<button type="button" class="tab' + (videoTab === pair[0] ? " active" : "") + '" data-act="video-tab" data-tab="' + pair[0] + '">' + pair[1] + '</button>';
+    });
+    h += '</div>';
+
+    var shownCount = 0;
+    groups.forEach(function(g){
+      if(videoTab !== "all" && videoTab !== "todo" && g.id !== videoTab) return;
+      var list = allVideos.filter(function(v){
+        if(v.task !== g.id) return false;
+        if(videoTab === "todo") return store.videoDone.indexOf(v.id) < 0;
+        return true;
+      });
+      if(!list.length) return;
+      shownCount += list.length;
+      var gDone = allVideos.filter(function(v){ return v.task === g.id && store.videoDone.indexOf(v.id) >= 0; }).length;
+      var gAll = allVideos.filter(function(v){ return v.task === g.id; }).length;
+
+      h += '<div class="mt6"><div class="row-between"><h3 class="term" style="font-size:1rem;margin:0">' + esc(g.title) + '</h3>'
+        + '<span class="term xs dim">已打卡 ' + gDone + '/' + gAll + '</span></div>';
+      if(g.subtitle) h += '<p class="xs dim mt1" style="margin-bottom:0">' + esc(g.subtitle) + '</p>';
+      h += '<div class="stack mt3">';
+      list.forEach(function(item){
+        var checked = store.videoDone.indexOf(item.id) >= 0;
+        var safeUrl = /^https:\/\/www\.bilibili\.com\/video\//i.test(item.url) ? item.url : "#";
+        h += '<article class="card check-item' + (checked ? " done" : "") + '">'
+          + '<div class="flex-wrap">'
+          + '<span class="tag">Bilibili</span>'
+          + roleTagHtml(item.role)
+          + '<span class="tag tag-hot">' + esc(g.title.split(" · ")[0]) + '</span>'
+          + '</div>'
+          + '<label class="mt2"><input type="checkbox" data-video-done="' + esc(item.id) + '"' + (checked ? " checked" : "") + ' />'
+          + '<span><span class="t">' + esc(item.title) + '</span>' + (checked ? '<span class="done-badge">已看完 ✓</span>' : '') + '</span></label>'
+          + '<div class="video-meta">'
+          + '<p><span class="term accent" style="font-weight:700">对应任务：</span>' + esc(item.taskLabel) + '</p>'
+          + '<p><span class="term accent" style="font-weight:700">适合谁看：</span>' + esc(item.audience) + '</p>'
+          + '<p><span class="term accent" style="font-weight:700">看哪几集：</span>' + esc(item.episodes) + '</p>'
+          + '</div>'
+          + '<div class="flex-wrap mt3">'
+          + '<a class="btn btn-primary btn-inline" href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer">去 B 站观看 ↗</a>'
+          + (item.practiceAct ? '<button type="button" class="btn btn-outline btn-inline" data-act="video-jump" data-jump="' + esc(item.practiceAct) + '" data-arg="' + esc(item.practiceArg || "") + '">' + esc(item.practiceLabel) + ' →</button>' : '')
+          + '</div></article>';
+      });
+      h += '</div></div>';
+    });
+
+    if(!shownCount){
+      h += '<p class="dim lh" style="text-align:center;margin-top:2rem">当前筛选下全部视频课都打卡完啦，可以直接去刷原卷限时模拟或命令行手敲特训！</p>';
     }
     return h;
   }
@@ -1113,7 +1232,7 @@
         var checked = store.checklist.indexOf(item.key) >= 0;
         h += '<article class="card check-item' + (checked ? " done" : "") + '">'
           + '<label><input type="checkbox" data-check="' + esc(item.key) + '"' + (checked ? " checked" : "") + ' />'
-          + '<span class="t">' + esc(item.title) + (checked ? '<span class="sm accent" style="font-weight:600;text-decoration:none"> 已练 ✓</span>' : '') + '</span></label>'
+          + '<span><span class="t">' + esc(item.title) + '</span>' + (checked ? '<span class="done-badge">已练 ✓</span>' : '') + '</span></label>'
           + '<p class="sm lh mt3"><span class="term accent" style="font-weight:700">练什么：</span>' + esc(item.practice) + '</p>'
           + '<p class="sm dim lh mt2"><span class="term" style="font-weight:700">怎么自测：</span>' + esc(item.selfTest) + '</p></article>';
       });
@@ -1191,6 +1310,7 @@
     else if(view.kind === "exams") h += examsHtml();
     else if(view.kind === "cmds") h += cmdsHtml();
     else if(view.kind === "plan") h += planHtml();
+    else if(view.kind === "videos") h += videosHtml();
     else if(view.kind === "resources") h += resourcesHtml();
     else if(view.kind === "preexam") h += preExamHtml();
     else if(view.kind === "wrong") h += reviewHtml("wrong");
@@ -1264,6 +1384,15 @@
     else if(act === "exams") go({ kind:"exams" });
     else if(act === "cmds") go({ kind:"cmds" });
     else if(act === "plan") go({ kind:"plan" });
+    else if(act === "videos"){ videoTab = "all"; go({ kind:"videos" }); }
+    else if(act === "video-tab"){ videoTab = el.getAttribute("data-tab") || "all"; render(); }
+    else if(act === "video-jump"){
+      var vjAct = el.getAttribute("data-jump"), vjArg = el.getAttribute("data-arg");
+      if(vjAct === "tiku") startTiku(vjArg);
+      else if(vjAct === "category") startCategory(vjArg);
+      else if(vjAct === "cmds"){ cmdFilterTask = vjArg || "all"; go({ kind:"cmds" }); }
+      else startRoleSprint();
+    }
     else if(act === "resources"){ resTab = store.role === "all" ? "all" : store.role; go({ kind:"resources" }); }
     else if(act === "res-tab"){ resTab = el.getAttribute("data-tab") || "all"; render(); }
     else if(act === "preexam") go({ kind:"preexam" });
@@ -1276,14 +1405,18 @@
     else if(act === "tiku") startTiku(el.getAttribute("data-task"));
     else if(act === "tiku-role"){
       var tid = el.getAttribute("data-task");
+      var taskObj = DATA.tikuTasks.filter(function(t){ return t.id === tid; })[0];
       var filtered = DATA.tiku.filter(function(q){ return q.task === tid && roleMatches(itemRole(q), store.role); });
       var pool = store.role === "all" ? shuffle(filtered).slice(0, 8) : filtered;
-      startTiku(tid, pool.map(function(q){ return q.qkey; }));
+      var tTitle = (taskObj ? taskObj.title : tid) + (store.role === "all" ? " · 随机 8 关" : " · 选手 " + store.role);
+      startTiku(tid, pool.map(function(q){ return q.qkey; }), tTitle, { kind:"tikuRole", taskId:tid });
     }
     else if(act === "tiku-wrong"){
       var taskId = el.getAttribute("data-task");
+      var taskObjW = DATA.tikuTasks.filter(function(t){ return t.id === taskId; })[0];
       var wrong = bucketStats("tiku").wrongKeys.filter(function(k){ return tkByKey[k] && tkByKey[k].task === taskId; });
-      startTiku(taskId, shuffle(wrong));
+      var wTitle = (taskObjW ? taskObjW.title : taskId) + " · 本任务错题";
+      startTiku(taskId, shuffle(wrong), wTitle, { kind:"tikuWrong", taskId:taskId });
     }
     else if(act === "category") startCategory(el.getAttribute("data-cat"));
     else if(act === "start-exam"){
@@ -1316,7 +1449,8 @@
     else if(act === "exam-submit-yes") finishExam(false);
     else if(act === "exam-submit-no"){ if(session){ session.confirmSubmit = false; render(); } }
     else if(act === "retry-wrong"){
-      startSession({ title:session.title + " · 错题重练", items:shuffle(session.wrongItems), retryMeta:session.retryMeta });
+      var baseTitle = session.title.replace(/( · 错题重练)+$/, "");
+      startSession({ title:baseTitle + " · 错题重练", items:shuffle(session.wrongItems), retryMeta:session.retryMeta });
     }
     else if(act === "retry-same"){
       var m = session && session.retryMeta;
@@ -1325,6 +1459,19 @@
       else if(m.kind === "category") startCategory(m.cat);
       else if(m.kind === "scenario") startScenario();
       else if(m.kind === "tiku") startTiku(m.taskId);
+      else if(m.kind === "tikuRole"){
+        var rTask = DATA.tikuTasks.filter(function(t){ return t.id === m.taskId; })[0];
+        var rFiltered = DATA.tiku.filter(function(q){ return q.task === m.taskId && roleMatches(itemRole(q), store.role); });
+        var rPool = store.role === "all" ? shuffle(rFiltered).slice(0, 8) : rFiltered;
+        var rTitle = (rTask ? rTask.title : m.taskId) + (store.role === "all" ? " · 随机 8 关" : " · 选手 " + store.role);
+        startTiku(m.taskId, rPool.map(function(q){ return q.qkey; }), rTitle, m);
+      }
+      else if(m.kind === "tikuWrong"){
+        var wTask = DATA.tikuTasks.filter(function(t){ return t.id === m.taskId; })[0];
+        var wRem = bucketStats("tiku").wrongKeys.filter(function(k){ return tkByKey[k] && tkByKey[k].task === m.taskId; });
+        if(wRem.length) startTiku(m.taskId, shuffle(wRem), (wTask ? wTask.title : m.taskId) + " · 本任务错题", m);
+        else startSession({ title:session.title, items:shuffle(session.items), retryMeta:m });
+      }
       else if(m.kind === "examSet") startExamSet(m.setId, m.timed);
       else if(m.kind === "mixedExam") startMixedTimedExam();
       else startSession({ title:session.title, items:shuffle(session.items), retryMeta:m });
@@ -1344,7 +1491,7 @@
       var res = checkCommand(ui.val, drill);
       ui.status = res.ok; ui.msg = res.msg;
       cmdUi[cid] = ui;
-      if(res.ok){ store.cmdDone[cid] = true; save(); }
+      if(res.ok){ store.cmdDone[cid] = true; save(); updateCmdProgress(); }
       var card = document.getElementById("cmd-card-" + cid);
       if(card) card.innerHTML = cmdCardInnerHtml(drill); else render();
     }
@@ -1354,7 +1501,11 @@
       var ui2 = cmdUi[cid2] || { val:"", status:null, msg:"", showHint:false, showAns:false };
       if(act === "cmd-hint") ui2.showHint = !ui2.showHint;
       else if(act === "cmd-ans") ui2.showAns = !ui2.showAns;
-      else if(act === "cmd-toggle"){ store.cmdDone[cid2] = !store.cmdDone[cid2]; save(); }
+      else if(act === "cmd-toggle"){
+        if(store.cmdDone[cid2]) delete store.cmdDone[cid2];
+        else store.cmdDone[cid2] = true;
+        save(); updateCmdProgress();
+      }
       cmdUi[cid2] = ui2;
       var card2 = document.getElementById("cmd-card-" + cid2);
       if(card2) card2.innerHTML = cmdCardInnerHtml(drill2); else render();
@@ -1375,6 +1526,7 @@
       store.tiku.attempts = {};
       store.cmdDone = {};
       store.examHistory = [];
+      cmdUi = {};
       save(); confirmReset = false;
       notice = "答题记录、模考历史和命令掌握进度已清空（收藏与打卡清单仍保留）。";
       render();
@@ -1394,11 +1546,15 @@
     }
     else if(act === "copy"){
       var cmd = el.getAttribute("data-cmd");
+      var cmdId = el.getAttribute("data-cmd-id");
       copyText(cmd, function(){
         copiedCmd = cmd;
         if(view.kind === "tools"){
           var tl2 = document.getElementById("tools-list");
           if(tl2) tl2.innerHTML = toolsListHtml();
+        }else if(view.kind === "cmds" && cmdId && cmdByKey[cmdId]){
+          var cCard = document.getElementById("cmd-card-" + cmdId);
+          if(cCard) cCard.innerHTML = cmdCardInnerHtml(cmdByKey[cmdId]);
         }else{
           notice = "已复制命令：" + cmd;
           render();
@@ -1442,11 +1598,19 @@
       var li = store.linksDone.indexOf(lKey);
       if(e.target.checked && li < 0) store.linksDone.push(lKey);
       if(!e.target.checked && li >= 0) store.linksDone.splice(li, 1);
+      save(); render(); return;
+    }
+    var vKey = e.target.getAttribute("data-video-done");
+    if(vKey){
+      var vi = store.videoDone.indexOf(vKey);
+      if(e.target.checked && vi < 0) store.videoDone.push(vKey);
+      if(!e.target.checked && vi >= 0) store.videoDone.splice(vi, 1);
       save(); render();
     }
   });
 
   document.addEventListener("keydown", function(e){
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
     if(e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")){
       if(e.key === "Enter" && e.target.getAttribute("data-cmd-input")){
         e.preventDefault();
