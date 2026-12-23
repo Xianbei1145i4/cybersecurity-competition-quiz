@@ -540,7 +540,7 @@ window.EXTRA_DATA = {
     "tk3-privesc-sudo": "B", "tk3-privesc-suid": "B", "tk3-misc-file-structure": "B"
   },
 
-  // 10 套参考原卷（精确对应 materials/reference-question-bank.txt 中的 试题一 ~ 试题十，每套 20 关）
+  // 10 套参考练习卷（参照 materials/reference-question-bank.txt 中的 试题一 ~ 试题十，每套 20 关）
   examSets: [
     {
       id: "set-01",
@@ -1029,11 +1029,11 @@ window.EXTRA_DATA = {
     {
       day: "day-6",
       title: "Day 6 · 双人全真限时模拟 + 协同复盘",
-      goal: "在 30 分钟内以双人协作节奏打通一套完整原卷（试题一 ~ 十任抽 2 套）",
-      roleA: "使用本页「10 套参考原卷模拟 → 限时模考」跑通试题一，同时把挖到的 IP/凭证同步给队友。",
+      goal: "在 30 分钟内以双人协作节奏打通一套完整练习卷（试题一 ~ 十任抽 2 套）",
+      roleA: "使用本页「10 套参考练习卷模拟 → 限时模考」跑通试题一，同时把挖到的 IP/凭证同步给队友。",
       roleB: "切换角色为「选手 B · 提权与取证」，跑通对应试卷或协同口头对接证据字段，严格核对 flag 格式。",
       verify: "模考正确率 ≥ 85%，并能讲清楚“为什么每 15 分钟必须同步一次 IP/账号/时间线”。",
-      actionLabel: "去 10 套原卷限时模拟",
+      actionLabel: "去 10 套练习卷限时模拟",
       actionAct: "exams",
       actionArg: ""
     },

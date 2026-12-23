@@ -79,6 +79,7 @@
       linksDone: [],
       videoDone: [],
       cmdDone: {},
+      labs: {},
       examHistory: []
     };
   }
@@ -104,6 +105,7 @@
     d.linksDone = uniqStr(p.linksDone);
     d.videoDone = uniqStr(p.videoDone);
     d.cmdDone = p.cmdDone && typeof p.cmdDone === "object" ? p.cmdDone : {};
+    d.labs = window.DuoLab.normalize(p.labs);
     d.examHistory = Array.isArray(p.examHistory) ? p.examHistory.slice(0, 30) : [];
     return d;
   }
@@ -231,6 +233,10 @@
   var videoTab = "all";
   var examTimerId = null;
 
+  var labs = window.DuoLab.create({
+    state:function(){return store;}, save:save, go:go, render:render, esc:esc, copyText:copyText, fmtTime:fmtTime
+  });
+
   function clearExamTimer(){
     if(examTimerId){ clearInterval(examTimerId); examTimerId = null; }
   }
@@ -357,7 +363,7 @@
     var setObj = EXTRA.examSets.filter(function(s){ return s.id === setId; })[0];
     if(!setObj) return;
     startSession({
-      title: setObj.title + (timed ? " · 限时模拟" : " · 原卷刷题"),
+      title: setObj.title + (timed ? " · 限时模拟" : " · 逐题练习"),
       items: setObj.keys.map(function(k){ return { bucket:"tiku", qkey:k }; }),
       timed: !!timed,
       examId: setObj.id,
@@ -447,7 +453,7 @@
   }
 
   function finishExam(autoSubmitted){
-    if(!session || !session.timed) return;
+    if(!session || !session.timed || session.elapsedSec) return;
     clearExamTimer();
     session.autoSubmitted = !!autoSubmitted;
     var groups = {};
@@ -547,6 +553,7 @@
     var lines = [
       "【安徽网安双人赛·刷题战报】",
       "当前视角：" + roleLabel(store.role),
+      labs.summary(),
       "累计答题：" + st.total + " 次（总正确率 " + acc + "）| 待清错题：" + st.wrongCount + " 道",
       "基础题掌握：" + st.bank.masteredKeys.length + "/" + DATA.bank.length + " | 参考题库：" + st.tiku.masteredKeys.length + "/" + DATA.tiku.length + " | 情景题：" + st.scenario.masteredKeys.length + "/" + DATA.scenarios.length,
       "命令行手敲掌握：" + cmdOk + "/" + EXTRA.cmdDrills.length,
@@ -567,16 +574,16 @@
     var studyTotal = (EXTRA.studyLinks || []).length;
     var videoTotal = (EXTRA.videoCourses || []).length;
     var lastRun = store.scenario.lastRun;
-    var themeLabel = store.theme === "dark" ? "外观:深色" : store.theme === "light" ? "外观:浅色" : "外观:自动";
+    var themeLabel = store.theme === "dark" ? "深色" : store.theme === "light" ? "浅色" : "跟随系统";
 
     var h = '<div class="header-bar">'
-      + '<span class="brand">NETSEC // 备赛刷题站</span>'
+      + '<span class="brand">NETSEC <span>双人训练台</span></span>'
       + '<div class="flex-wrap">'
       + '<button type="button" class="theme-btn" data-act="share-report">复制战报</button>'
       + '<button type="button" class="theme-btn" data-act="toggle-theme">' + esc(themeLabel) + '</button>'
       + '</div></div>';
 
-    h += '<h1 class="kicker">第十一届安徽省职业技能大赛 · 世赛选拔《网络安全》双人训练台（阜阳赛点）</h1>';
+    h += '<h1 class="kicker">第十一届安徽省职业技能大赛　/　网络安全　/　阜阳</h1>';
 
     h += '<div class="role-bar" role="group" aria-label="切换备赛角色视角">'
       + '<button type="button" class="role-pill' + (store.role === "all" ? " active" : "") + '" data-act="set-role" data-role="all">全部模式<br><span class="xs" style="font-weight:400;opacity:.85">不筛方向</span></button>'
@@ -584,39 +591,21 @@
       + '<button type="button" class="role-pill' + (store.role === "B" ? " active" : "") + '" data-act="set-role" data-role="B">选手 B<br><span class="xs" style="font-weight:400;opacity:.85">提权 / 取证</span></button>'
       + '</div>';
 
-    h += '<p class="note mt3" role="note">离线静态站：你和队友打开各自浏览器刷题、<strong>数据保存在本机 localStorage 互不干扰</strong>，支持导入导出与一键复制战报对进度。正式比赛无中职/高职分组、以实操为准，下方 10 套题库作肌肉记忆演练。</p>';
+    h += labs.home();
+    h += '<div class="row-between flex-wrap mt6"><h2 class="sec" style="margin:0">专项练习</h2>'
+      + '<span class="dim sm">累计答题 ' + st.total + ' 次　正确率 ' + acc + '</span></div>';
+    h += '<div class="quick-grid">'
+      + '<button type="button" data-act="random"><b>'+(store.role === "all" ? "混合练习" : "选手 "+store.role+" 专练")+'</b><span>10 题 · 错题优先</span></button>'
+      + '<button type="button" data-act="exams"><b>限时模拟</b><span>10 套参考练习卷</span></button>'
+      + '<button type="button" data-act="cmds"><b>命令手敲</b><span>已掌握 '+cmdOk+' / '+EXTRA.cmdDrills.length+'</span></button>'
+      + '<button type="button" data-act="wrong"><b>刷题错题本</b><span>待订正 '+st.wrongCount+' 题</span></button>'
+      + '<button type="button" data-act="bookmarks"><b>我的收藏</b><span>已收藏 '+store.bank.bookmarks.length+' 题</span></button></div>';
 
-    h += '<div class="stats">'
-      + '<div class="stat"><b>' + st.total + '</b><span>累计答题次</span></div>'
-      + '<div class="stat"><b>' + acc + '</b><span>总正确率</span></div>'
-      + '<button type="button" class="stat" data-act="wrong" aria-label="打开错题本"><b class="danger">' + st.wrongCount + '</b><span>错题待消灭 →</span></button>'
-      + '<button type="button" class="stat" data-act="cmds" aria-label="打开命令特训"><b class="accent">' + cmdOk + '/' + EXTRA.cmdDrills.length + '</b><span>命令手敲 →</span></button>'
-      + '</div>';
-
-    h += '<button type="button" class="btn btn-primary term mt4" style="font-size:1.15rem" data-act="random">'
-      + (store.role === "all" ? "继续刷题 · 智能随机 10 道" : "刷" + roleLabel(store.role) + " · 专属 10 题")
-      + '</button>';
-
-    h += '<div class="grid2">'
-      + '<button type="button" class="btn btn-outline" data-act="exams">10 套原卷限时模拟</button>'
-      + '<button type="button" class="btn btn-outline" data-act="cmds">断网命令手敲（' + EXTRA.cmdDrills.length + '）</button>'
-      + '</div>';
-    h += '<div class="grid2">'
-      + '<button type="button" class="btn btn-plain" data-act="wrong">统一错题本（' + st.wrongCount + '）</button>'
-      + '<button type="button" class="btn btn-plain" data-act="bookmarks">我的收藏（' + store.bank.bookmarks.length + '）</button>'
-      + '</div>';
-
-    h += '<h2 class="sec">7 天双人冲刺 & 赛前准备</h2>';
-    h += '<div class="stack mt3">'
-      + '<button type="button" class="entry entry-solid" data-act="plan"><b>7 天逐日冲刺打卡表 · 已完成 ' + store.planDone.length + '/' + EXTRA.sevenDayPlan.length + ' 天 →</b>'
-      + '<span>每天 ≤ 2 小时，按你（Web/加固）与队友（提权/取证）拆好每日任务、验收标准与一键跳练</span></button>'
-      + '<button type="button" class="entry entry-outline" data-act="videos"><b>Bilibili 备赛视频课 · 已打卡 ' + store.videoDone.length + '/' + videoTotal + ' →</b>'
-      + '<span>按任务一事件响应 / 任务二数字取证 / 任务三 CTF 分组，标注适合谁看、看哪几集与对应任务</span></button>'
-      + '<button type="button" class="entry entry-outline" data-act="resources"><b>THM / CTFShow 推荐靶场与学习路线 · 已打卡 ' + store.linksDone.length + '/' + studyTotal + ' →</b>'
-      + '<span>TryHackMe 提权·取证·SOC 房间 + CTFShow / PortSwigger Web 路线，按双人分工直达开练</span></button>'
-      + '<button type="button" class="entry entry-outline" data-act="preexam"><b>赛前一天与阜阳技术说明会清单 · ' + store.preExamDone.length + '/' + preTotal + ' →</b>'
-      + '<span>证件违禁红线、技术说明会必问 5 件事、临场 3 条保命铁律</span></button>'
-      + '</div>';
+    h += '<h2 class="sec">备赛资料</h2><div class="grid3 home-grid">'
+      + '<button type="button" class="entry entry-card" data-act="plan"><b>7 天专项打卡 · '+store.planDone.length+'/'+EXTRA.sevenDayPlan.length+'</b><span>每日分工与验收目标</span></button>'
+      + '<button type="button" class="entry entry-card" data-act="videos"><b>B 站视频课 · '+store.videoDone.length+'/'+videoTotal+'</b><span>事件响应、数字取证与 CTF</span></button>'
+      + '<button type="button" class="entry entry-card" data-act="resources"><b>在线靶场 · '+store.linksDone.length+'/'+studyTotal+'</b><span>THM、CTFShow 与 PortSwigger</span></button>'
+      + '<button type="button" class="entry entry-card" data-act="preexam"><b>赛前核对 · '+store.preExamDone.length+'/'+preTotal+'</b><span>行前准备与技术说明会</span></button></div>';
 
     h += '<h2 class="sec">参考题库 · 按任务一二三练（44 关）</h2>';
     h += '<p class="note mt2" role="note">⚠ 来自《2026—2027 安徽省职业院校技能大赛中职组参考题库》（10 套 100 页去重拆解），重点训练日志定位、内存/磁盘取证与无损加固流程；正式规则以第十一届安徽省职业技能大赛技术文件为准。</p>';
@@ -675,13 +664,13 @@
     });
     h += '</div>';
 
-    h += '<div class="mt8">';
+    h += '<div class="mt8"><h2 class="sec">本机进度</h2><p class="sm dim lh">训练记录保存在当前浏览器。换设备前导出备份，导入会替换当前进度。双人协作只需要在案例中交换交接码。</p>';
     if(confirmReset){
-      h += '<p class="sm lh">确定清空答题记录？基础题、情景题、参考题库、模考历史与命令手敲掌握状态会一并清空；收藏与清单保留。</p>'
+      h += '<p class="sm lh">确定清空答题记录？基础题、情景题、参考题库、模考历史、命令手敲掌握状态、双人实操与复盘笔记会一并清空；收藏与清单保留。</p>'
         + '<div class="grid2"><button type="button" class="btn btn-danger" data-act="reset-yes">确定清空</button>'
         + '<button type="button" class="btn btn-plain" data-act="reset-no">取消</button></div>';
     }else{
-      var hasProgress = st.total > 0 || cmdOk > 0 || store.examHistory.length > 0;
+      var hasProgress = Object.keys(store.labs).length > 0 || st.total > 0 || cmdOk > 0 || store.examHistory.length > 0;
       h += '<button type="button" class="linkish" data-act="reset" ' + (!hasProgress ? 'disabled style="opacity:.4"' : '') + '>清空答题与练习记录（保留收藏与清单）</button>';
     }
     h += '<div class="grid2 mt2">'
@@ -857,15 +846,15 @@
     return h;
   }
 
-  /* ---------- exams (10 套参考原卷 + 综合限时) ---------- */
+  /* ---------- exams (10 套参考练习卷 + 综合限时) ---------- */
   function examsHtml(){
     var bestMap = {};
     store.examHistory.forEach(function(rec){
       if(!bestMap[rec.id] || rec.right > bestMap[rec.id].right) bestMap[rec.id] = rec;
     });
     var h = '<div class="topbar"><button type="button" class="back" data-act="home" aria-label="返回首页">← 返回</button>'
-      + '<h2>10 套参考原卷 & 限时模考</h2><span class="spacer"></span></div>';
-    h += '<p class="note mt4" role="note">每套原卷按官方 PDF <strong>试题一 ~ 试题十</strong> 精确抽取对应 20 道关卡（任务一 7 关 + 任务二 7 关 + 任务三 6 关）。「限时模拟」开启 30 分钟倒计时、支持全卷跳题与最后统一交卷评分。</p>';
+      + '<h2>10 套参考练习卷 & 限时模考</h2><span class="spacer"></span></div>';
+    h += '<p class="note mt4" role="note">由 44 道参考关卡编排的练习卷，每套 20 题（任务一 7 关 + 任务二 7 关 + 任务三 6 关）。「限时模拟」开启 30 分钟倒计时、支持全卷跳题与最后统一交卷评分。</p>';
 
     h += '<div class="card mt4">'
       + '<div class="row-between"><h3 style="margin:0;font-size:1.05rem">综合随机 20 题 · 限时冲刺</h3>'
@@ -874,7 +863,7 @@
       + '<p class="sm dim lh mt2">从基础/加固（8 题）+ 情景演练（4 题）+ 三大任务（8 题）混抽 20 题，适合考前每天刷一套保持手感。</p>'
       + '<button type="button" class="btn btn-primary mt3" data-act="start-mixed-exam">开始限时冲刺（25 分钟）</button></div>';
 
-    h += '<h3 class="term mt6" style="font-size:1rem">参考题库十套原卷（20 关 / 套）</h3><div class="stack mt3">';
+    h += '<h3 class="term mt6" style="font-size:1rem">参考题库十套练习卷（20 关 / 套）</h3><div class="stack mt3">';
     EXTRA.examSets.forEach(function(s){
       var best = bestMap[s.id];
       h += '<article class="card"><div class="row-between"><h4 style="margin:0;font-size:1rem">' + esc(s.title) + '</h4>'
@@ -1303,6 +1292,8 @@
     var app = document.getElementById("app");
     if(!app) return "";
     var h = "";
+    app.className = "wrap" + (view.kind === "home" ? " wide home" : view.kind === "lab-case" ? " wide lab" : view.kind.indexOf("lab-") === 0 ? " lab" : "");
+    if(!storeOK) h += '<p class="notice">浏览器无法保存进度，请在关闭页面前回首页导出 JSON 备份。</p>';
     if(notice) h += '<p class="notice" role="status">' + esc(notice) + '</p>';
     if(view.kind === "home") h += homeHtml();
     else if(view.kind === "quiz") h += quizHtml();
@@ -1317,6 +1308,7 @@
     else if(view.kind === "bookmarks") h += reviewHtml("bookmarks");
     else if(view.kind === "checklist") h += checklistHtml();
     else if(view.kind === "tools") h += toolsHtml();
+    else h += labs.html(view.kind);
     app.innerHTML = h;
 
     var search = document.getElementById("tool-search");
@@ -1365,6 +1357,7 @@
     if(!el || el.disabled) return;
     var act = el.getAttribute("data-act");
 
+    if(act.indexOf("lab-") === 0){ labs.action(act.slice(4), el.getAttribute("data-arg")); return; }
     if(act === "home"){ confirmReset = false; go({ kind:"home" }); }
     else if(act === "toggle-theme"){
       store.theme = store.theme === "dark" ? "light" : store.theme === "light" ? "auto" : "dark";
@@ -1527,8 +1520,9 @@
       store.cmdDone = {};
       store.examHistory = [];
       cmdUi = {};
+      store.labs = {};
       save(); confirmReset = false;
-      notice = "答题记录、模考历史和命令掌握进度已清空（收藏与打卡清单仍保留）。";
+      notice = "答题记录、模考历史、命令掌握进度和双人实操记录已清空（收藏与打卡清单仍保留）。";
       render();
     }
     else if(act === "export") exportProgress();
@@ -1563,7 +1557,14 @@
     }
   });
 
+  document.addEventListener("submit", function(e){
+    if(!e.target.hasAttribute("data-lab-form")) return;
+    e.preventDefault();
+    labs.onSubmit(e.target);
+  });
+
   document.addEventListener("input", function(e){
+    if(view.kind === "lab-case"){ labs.input(e.target); return; }
     var cid = e.target && e.target.getAttribute ? e.target.getAttribute("data-cmd-input") : null;
     if(!cid) return;
     if(!cmdUi[cid]) cmdUi[cid] = { val:"", status:null, msg:"", showHint:false, showAns:false };
@@ -1646,7 +1647,7 @@
 
   /* Expose minimal hooks for automated smoke checks if needed */
   window.__APP_TEST__ = {
-    go: go, render: render, store: store, startMixedTimedExam: startMixedTimedExam, finishExam: finishExam
+    go: go, render: render, get store(){ return store; }, startMixedTimedExam: startMixedTimedExam, finishExam: finishExam
   };
 
   render();
