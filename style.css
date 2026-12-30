@@ -297,3 +297,52 @@ button:disabled{cursor:default}
 @media(max-width:370px){.brand span{display:none}.lab-date{width:100%}.lab-numbers{gap:.25rem}}
 .lab-file.aux{padding:.25rem 1rem}
 .lab-file.aux pre{margin-bottom:.65rem}
+
+/* Daily practice and timed team rounds */
+.practice-strip{display:grid;grid-template-columns:1fr 1.55fr;gap:.85rem;margin-top:.85rem;align-items:start}
+.practice-strip>*{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:1.05rem 1.25rem;min-width:0}
+.match-start{text-align:left;align-self:stretch;background:linear-gradient(110deg,color-mix(in srgb,var(--accent-a) 9%,var(--surface)),var(--surface));color:var(--accent-a)}
+.match-start>b{display:flex;justify-content:space-between}
+.match-start>span,.review-panel p{display:block;color:var(--dim);margin:.4rem 0 0;font-size:.8rem;line-height:1.6}
+.analysis{flex:1;min-width:9rem}
+.analysis[open]{flex-basis:100%;margin-top:.8rem}
+.analysis summary{color:var(--dim);font-size:.82rem;cursor:pointer;text-align:right}
+.analysis[open] summary{text-align:left}
+.analysis summary span{color:var(--accent);margin-left:.5rem;font-weight:600}
+.scroll-table{overflow:auto;margin-top:1rem}
+.scroll-table table{font-size:.8rem;text-align:center;width:100%;white-space:nowrap;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.scroll-table :is(td,th){padding:.35rem;border-bottom:1px solid var(--border)}
+.scroll-table th{text-align:left}
+.scroll-table thead th{text-align:center;color:var(--dim)}
+.scroll-table button{min-height:2rem;font-size:.8rem}
+.match-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}
+.match-grid h3{margin:.15rem 0 .9rem}
+.match-grid label,.exchange label{font-size:.85rem;font-weight:600;line-height:1.65}
+.match-grid label:not([hidden]),.exchange label{display:block;margin-top:.8rem}
+.match-grid .search{min-width:0;background:var(--bg);font-size:.9rem;padding:.7rem .65rem}
+.match-grid .grid2{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.match-intro{padding:1.55rem 1.75rem;border:1px solid var(--border);background:linear-gradient(115deg,var(--ok-bg),var(--surface));border-radius:1rem}
+.match-intro .lab-kicker{font:700 .85rem var(--term);letter-spacing:.07em}
+.match-intro h2{margin:.7rem 0 .5rem}
+.match-intro p{margin:.25rem 0 0;font-size:.9rem;color:var(--dim);line-height:1.7}
+.exchange summary{overflow-wrap:anywhere}
+.exchange #reply{flex:1;min-width:10rem;margin:0}
+.exchange #own-code{font-size:.8rem}
+.exchange .row-between{gap:.5rem}
+#match-msg:empty{margin:.5rem 0}
+.lab-work>*{min-width:0}
+.lab-form input{min-width:0;max-width:100%}
+.topbar .back{padding:0;flex:none}
+.topbar .term{overflow-wrap:anywhere}
+.timer-badge{white-space:nowrap}
+.lab :is(h2,h3,p,b,label,summary),.card .term{overflow-wrap:anywhere}
+.cmd code,.opt>span,.grid2>*{min-width:0}
+@media(max-width:799px){
+  .practice-strip,.match-grid{grid-template-columns:minmax(0,1fr);gap:.6rem}
+  .practice-strip>*{padding:.9rem}
+  .match-intro{padding:1rem}
+  .match-intro h2{font-size:1.35rem}
+  .review-panel>.row-between{gap:.6rem}
+  .topbar .back{font-size:.86rem}
+  .lab-top .timer-badge{font-size:.8rem}
+}

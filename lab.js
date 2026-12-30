@@ -84,6 +84,14 @@ window.DuoLab = (function () {
     return result;
   }
 
+  function downloadFile(f) {
+    const body=f.bytes?Uint8Array.from(atob(f.bytes),ch=>ch.charCodeAt(0)):f.text;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([body],{type:"application/octet-stream"}));
+    a.download=f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
   function create({state,save,go,render,esc,copyText,fmtTime}) {
     const all = ()=>state().labs;
     const get = c => all()[key(c)] || {};
@@ -218,12 +226,7 @@ window.DuoLab = (function () {
     }
     function download(arg) {
       const f=c[arg[0]].files[Number(arg.slice(1))];
-      const body=f.bytes?Uint8Array.from(atob(f.bytes),ch=>ch.charCodeAt(0)):f.text;
-      const a=document.createElement("a");
-      a.href=URL.createObjectURL(new Blob([body],{type:"application/octet-stream"}));
-      a.download=f.name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      downloadFile(f);
     }
     function answers(role) {
       return '<section class="lab-evidence"><h4>'+laneName[role]+' · '+c[role].skill+
@@ -436,5 +439,5 @@ window.DuoLab = (function () {
     }
     return {home,html,action,input,onSubmit,stop,summary};
   }
-  return {create,normalize,calendar,valid,submit,reviewList,receive,code,done};
+  return {downloadFile,create,normalize,calendar,valid,submit,reviewList,receive,code,done};
 })();

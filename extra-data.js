@@ -8,12 +8,12 @@ window.EXTRA_DATA = {
       category: "Web 安全",
       role: "A",
       qtype: "single",
-      stem: "在 PHP 代码整改加固中，将拼接 SQL 字符串改为 PDO 预处理语句（prepare + execute）为什么能从根本上防御 SQL 注入？",
+      stem: "使用 PDO 预处理语句，将查询中的数据值通过占位符绑定，主要通过什么机制防止这些值改变 SQL 结构？",
       options: [
-        "它会自动把所有引号替换成 HTML 实体",
-        "SQL 语句结构与用户输入参数分离编译，参数值不会被解析为 SQL 语法关键词",
-        "它只允许输入纯数字参数",
-        "它会把数据库错误信息隐藏起来不回显"
+        "在客户端为所有输入做 HTML 实体编码后再构造查询",
+        "查询结构与绑定值分离，参数值会作为数据而非语句处理",
+        "执行前把参数统一转换为整数，再根据结果选择查询模板",
+        "数据库返回错误时隐藏错误信息，避免客户端读取查询细节"
       ],
       answer: [1],
       explanation: "参数化查询（预处理）先将 SQL 语法树固定编译，再把用户输入作为纯数据绑定进去，因此即使输入单引号或 SQL 关键词也不会改变原本的查询结构。",
@@ -26,10 +26,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "平台 check 要求禁止 Nginx 站点下的 /uploads/ 目录解析执行任何 PHP 脚本，同时保留图片等静态文件正常访问。下列配置中最标准有效的是？",
       options: [
-        "把 /uploads/ 目录权限改成 000",
-        "在 server 块中配置 location ~* ^/uploads/.*\\.php$ { deny all; } 并放在 php-fpm 解析规则之前",
-        "只把 index.php 从 /uploads/ 里删掉",
-        "关闭 Nginx 的 gzip 压缩功能"
+        "在上传目录的普通前缀规则里设置图片缓存，保留通用 PHP 解析",
+        "在通用 PHP 规则前优先拒绝上传目录的 PHP 请求",
+        "仅对上传目录关闭文件列表，PHP 请求仍由通用处理器接收",
+        "对整个上传目录统一拒绝访问，其他目录继续使用原解析配置"
       ],
       answer: [1],
       explanation: "Nginx 的正则 location 按书写顺序优先匹配。将针对 ^/uploads/.*\\.php$ 的 deny all（或关闭 fastcgi_pass）写在通用 ~ \\.php$ 之前，即可只拦截上传目录的 PHP 解析，而不影响静态图片加载和正常业务 PHP。",
@@ -91,10 +91,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "审计 PHP 源码时，发现业务直接将用户可控的 Cookie 传入 unserialize()，且类代码中存在 __destruct() / __wakeup() 魔术方法。这类风险的规范防护方式是？",
       options: [
-        "把魔术方法全部改成 private 即可完全消除风险",
-        "避免对不可信输入执行 unserialize()，改用 JSON 等纯数据序列化格式（如 json_decode）",
-        "把 Cookie 名字改得长一点",
-        "开启 PHP 的短标签 short_open_tag"
+        "只调整魔术方法的可见性，继续接收原来的序列化对象数据",
+        "改用 JSON 等纯数据格式，解析后校验字段和类型",
+        "为 Cookie 设置 HttpOnly 属性，保持服务端对象还原逻辑",
+        "将序列化值转换成文本编码，再在服务端解码并恢复对象"
       ],
       answer: [1],
       explanation: "即使魔术方法本身不可直接从外部调用，unserialize() 仍会在反序列化对象生命周期自动触发 __wakeup / __destruct；最稳妥的修复是改用 json_encode/json_decode 传递纯数据结构。",
@@ -107,10 +107,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "在 Web 站点安全巡检中发现线上域名根目录暴露了 /.git/config，下列哪项处理最完整规范？",
       options: [
-        "只把 robots.txt 删掉",
-        "清理或移出 Web 根目录下的 .git 等版本控制目录，并在 Nginx 中对 /\\.git 配置 deny all",
-        "把 .git 改名为 .git_bak 继续留在网站根目录下",
-        "重启一次 MySQL 服务"
+        "关闭目录索引，保留已有版本目录和配置文件的直接访问",
+        "将版本目录移出站点根目录，并在 Web 层拒绝访问",
+        "在站点根目录中改名存放，另用爬虫规则声明不索引",
+        "限制访问单个配置文件，保持其余版本记录原路径可用"
       ],
       answer: [1],
       explanation: "仅仅改名或靠 robots.txt 隐藏无法阻止探测，彻底移出对外发布目录并在 Web 服务器层面禁止访问隐藏文件（location ~ /\\.）才是正确加固方式；若密钥已入库历史还需同步轮换凭据。",
@@ -168,10 +168,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "排查 /etc/passwd 是否被植入非 root 的 UID=0 特权账号，下列哪条命令能精准筛选出第 3 列等于 0 的账号？",
       options: [
-        "grep '0' /etc/passwd",
+        "awk -F: '$4==0 {print $1,$4}' /etc/passwd",
         "awk -F: '$3==0 {print $1,$3}' /etc/passwd",
-        "ls -la /etc/passwd",
-        "id nobody"
+        "awk -F: '$3~/0/ {print $1,$3}' /etc/passwd",
+        "awk -F: '$1==\"root\" {print $1,$3}' /etc/passwd"
       ],
       answer: [1],
       explanation: "直接 grep '0' 会命中大量普通用户或端口数字；使用 awk -F: 按冒号分列判断第 3 字段 $3==0 才能准确找出所有 UID 为 0 的特权账号。",
@@ -184,10 +184,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "使用 sudo -l 巡检普通运维账号权限时，若发现 `(root) NOPASSWD: /usr/bin/find` 或 `vim`，下列哪种理解正确？",
       options: [
-        "这是完全安全的常规配置，无需理会",
-        "该配置允许普通账号以 root 权限调用自带命令执行或文件编辑能力的程序，存在本地提权风险，应按最小权限收紧或移除",
-        "表示 root 用户无法再使用 find 命令",
-        "表示当前主机已经开启了 SELinux Enforcing"
+        "权限仅限命令名即可，无需核对程序能力和允许传入的参数",
+        "授权范围可能超出日常运维所需，应按最小权限收紧或移除",
+        "只需将免密改为口令确认，现有授权范围即可满足最小权限",
+        "只要有操作日志，工具具备哪些额外能力就不会影响权限边界"
       ],
       answer: [1],
       explanation: "能执行外部命令或写入关键系统文件的工具（如 find、vim、less、python、tar 等）若被授予 sudo NOPASSWD，极易被滥用导致提权，属于任务三高频考点与系统加固必改项。",
@@ -227,10 +227,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "修改完 /etc/php.ini 的安全配置后，若发现网站运行时的行为仍未变化，在 CentOS 8 + Nginx + PHP 环境下最常见的遗漏原因是？",
       options: [
-        "没有清空浏览器历史记录",
-        "没有重载或重启 php-fpm 服务使新 php.ini 生效",
-        "没有重新安装 MySQL",
-        "Nginx 只在每天凌晨自动读取 php.ini"
+        "只重载了站点配置，未清除静态资源的浏览器缓存",
+        "修改后未让 PHP-FPM 重新加载配置",
+        "PHP 配置会在数据库连接池下一次重建时才生效",
+        "虚拟主机未打开访问日志，导致运行时配置一直不生效"
       ],
       answer: [1],
       explanation: "Nginx 通过 FastCGI 转发给 php-fpm 进程池，php-fpm 只在启动或重载时读取 php.ini，改完务必执行 systemctl restart php-fpm（或 php-fpm 版本对应服务）。",
@@ -243,10 +243,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "题目要求用 site/backup/index.php.bak 恢复被篡改的网站首页。恢复后除了验证访问返回 200，最严谨的自检动作是？",
       options: [
-        "只看一眼浏览器标签标题",
-        "使用 md5sum 或 sha256sum 对比恢复后的 index.php 与备份文件哈希是否完全一致，并用 grep 确认无残留可疑外链关键字",
-        "把备份文件直接删掉",
-        "把首页权限改成 777"
+        "核对文件大小和修改时间，再对比响应正文中显示的页面标题",
+        "与可信备份逐一比对文件摘要，并核查首页有无残留异常链接",
+        "确认 Web 进程运行中，检查访问日志里是否仍有异常状态码",
+        "将首页与恢复后新生成的副本比较，再检查首页响应的内容长度"
       ],
       answer: [1],
       explanation: "题目 check 要点明确常写明「首页文件与备份 MD5 一致」「访问首页返回 HTTP 200」「首页不含黑链关键字」，三项全核对才稳拿满分。",
@@ -262,9 +262,9 @@ window.EXTRA_DATA = {
       stem: "在任务二面对 Ubuntu 22.04 的 LiME 内存镜像（memdump.lime），使用 Volatility 3 先识别内核版本与 Banner 信息、再看进程和网络连接，通常依次选用的插件组是？",
       options: [
         "windows.info → windows.pslist → windows.netscan",
-        "banners.Banners → linux.pslist / linux.pstree → linux.sockstat",
-        "win32k.dump → linux.registry",
-        "hashdump → lsadump"
+        "banners.Banners → linux.pslist → linux.sockstat",
+        "linux.pslist → banners.Banners → linux.pstree",
+        "banners.Banners → linux.sockstat → linux.pslist"
       ],
       answer: [1],
       explanation: "Ubuntu 22.04 属于 Linux 镜像：Volatility 3 下常用 banners.Banners 确认内核/镜像信息，linux.pslist / pstree 查进程树，linux.sockstat 查网络外联与端口，linux.bash 可查内存残留命令历史。",
@@ -277,10 +277,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "对 ext4 磁盘分区镜像 disk.img 做文件时间线分析或恢复已删除文件时，Sleuth Kit 工具链中的 fls、mactime、icat 各自的作用对应正确的是？",
       options: [
-        "fls 负责抓网卡流量，mactime 负责爆破密码，icat 负责反编译 ELF",
-        "fls 列出目录结构与 inode（配合 -m 生成 body 数据），mactime 将其排序生成 MAC 时间线，icat 按 inode 编号导出文件内容",
-        "三者都是用来挂载 NTFS 分区的脚本",
-        "fls 用于查内存，icat 用于改写防火墙"
+        "fls 导出文件内容，mactime 列目录，icat 按时间整理记录",
+        "fls 列目录，mactime 整理时间线，icat 按 inode 导出",
+        "fls 生成时间线，mactime 按 inode 恢复文件内容，icat 列目录项",
+        "fls 列目录和编号，mactime 按编号导出内容，icat 排序时间记录"
       ],
       answer: [1],
       explanation: "任务二素材明确包含 disk.img 与 sleuthkit（fls、icat、mactime）：先用 fls -r -m / disk.img 生成索引，再用 mactime -b 生成时间线查找异常时间点，最后用 icat disk.img <inode> 提取目标文件。",
@@ -294,9 +294,9 @@ window.EXTRA_DATA = {
       stem: "拿到较大的 traffic.pcap 流量包，想快速在命令行统计所有 TCP 会话（按字节数/包数定位异常大流量外联或反弹 Shell），最顺手的 tshark 命令是？",
       options: [
         "tshark -r traffic.pcap -q -z conv,tcp",
-        "tshark -w traffic.pcap -i any",
-        "tcpdump -h",
-        "ping -c 4 traffic.pcap"
+        "tshark -r traffic.pcap -q -z conv,udp",
+        "tshark -r traffic.pcap -q -z endpoints,tcp",
+        "tshark -r traffic.pcap -q -z io,phs"
       ],
       answer: [0],
       explanation: "-q -z conv,tcp 可以在终端直接汇总出每一对源/目的 IP:Port 的 TCP 会话统计，迅速揪出异常端口和长连接；再用 -Y 过滤条件跟踪 TCP 流即可。",
@@ -309,10 +309,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "怀疑流量包 traffic.pcap 中存在攻击者通过 HTTP 明文下载的脚本或恶意二进制文件，如何在命令行一键把 HTTP 传输对象批量导出来取证？",
       options: [
-        "strings traffic.pcap > out.exe",
+        "tshark -r traffic.pcap -Y http -w ./http_out/filtered.pcap",
         "tshark -r traffic.pcap --export-objects http,./http_out",
-        "unzip traffic.pcap -d ./http_out",
-        "nmap --script http-export traffic.pcap"
+        "tshark -r traffic.pcap -q -z conv,tcp > ./http_out/flows.txt",
+        "tshark -r traffic.pcap -Y http -T fields -e http.request.uri"
       ],
       answer: [1],
       explanation: "tshark 的 --export-objects http,<目录>（相当于 Wireshark GUI 的 File → Export Objects → HTTP）可直接还原流里下载/上传的文件，便于随后算哈希和核验内容。",
@@ -389,15 +389,15 @@ window.EXTRA_DATA = {
       category: "网络配置",
       role: "B",
       qtype: "single",
-      stem: "在没有 netstat 的精简版 Linux（如 CentOS 8 / Ubuntu 22.04）中，查看当前所有监听和已建立连接的 TCP/UDP 端口及对应进程 PID，最快最标准的命令是？",
+      stem: "在有足够查看权限的 Linux 主机上，哪条命令能同时列出 TCP 和 UDP 套接字，包含监听及已建立连接，并显示对应进程？",
       options: [
-        "ss -tulnp（或 ss -antp 看所有 TCP 状态及进程）",
-        "ifconfig -a",
-        "cat /etc/hosts",
-        "traceroute 127.0.0.1"
+        "ss -atunp",
+        "ss -ltunp",
+        "ss -atun",
+        "ss -antp"
       ],
       answer: [0],
-      explanation: "现代 Linux 标配 iproute2 里的 ss：-t(TCP) -u(UDP) -l(监听) -n(数字端口不反查DNS) -p(显示进程)；若查所有连接（含 ESTABLISHED 外联 C2）用 ss -antp。",
+      explanation: "-a 包含监听与非监听套接字，-t 和 -u 同时选取 TCP 与 UDP，-n 使用数字地址和端口，-p 显示进程。仅用 -l 会漏掉已建立的连接。",
       source: "任务一/二进程端口排查"
     },
     {
@@ -405,12 +405,12 @@ window.EXTRA_DATA = {
       category: "网络配置",
       role: "AB",
       qtype: "single",
-      stem: "在 CentOS 8 堡垒机使用 firewalld 封禁已知攻击源 IP（如 192.168.10.99）并确保重启防火墙后依然生效，正确步骤是？",
+      stem: "在 firewalld 上配置指定来源的拒绝规则，要求现在就生效，且服务重启后仍然保留。以下哪种做法满足两项要求？",
       options: [
-        "只改 /etc/hosts 写一行 192.168.10.99 block",
-        "使用 firewall-cmd --permanent --add-rich-rule='rule family=\"ipv4\" source address=\"192.168.10.99\" reject' 后执行 firewall-cmd --reload",
-        "直接执行 systemctl stop firewalld",
-        "把网卡 MTU 改成 0"
+        "仅在运行配置添加源地址拒绝规则，确认当前测试未通过",
+        "添加永久源地址拒绝规则，重载后核验当前运行配置",
+        "只添加永久源地址拒绝规则，保持本次运行配置不变",
+        "只在运行配置中拒绝源地址，再从原来的永久配置重载"
       ],
       answer: [1],
       explanation: "firewalld 封禁特定源 IP 常用 rich-rule（reject 或 drop），且必须加 --permanent 并 --reload 才会持久化并同步到当前运行时规则，否则 check 重启校验可能失分。",
@@ -434,10 +434,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "当平台评测需要持续访问靶机的 80/443 或管理员需要 SSH 管理（22）时，直接执行 `iptables -P INPUT DROP` 最容易造成什么后果？",
       options: [
-        "提升网卡十倍吞吐量",
-        "若未先放行已建立连接（ESTABLISHED,RELATED）及所需业务/管理端口，会瞬间阻断所有入站流量包括平台检测与管理连接",
-        "自动把漏洞代码修复好",
-        "只影响 ICMP 不影响 TCP"
+        "现有服务的监听端口会随默认策略改变而自动关闭",
+        "管理连接和正常业务流量可能因缺少放行规则而中断",
+        "默认策略仅影响转发流量，本机的管理会话仍会照常工作",
+        "已有的允许规则会被策略全部清除，需要重新加载整个规则表"
       ],
       answer: [1],
       explanation: "调整默认策略为 DROP 前必须先放行 lo 回环、ESTABLISHED/RELATED 状态以及题面要求保持对外可用的业务端口，否则会导致业务不可达而被 check 判定服务宕机。",
@@ -450,10 +450,10 @@ window.EXTRA_DATA = {
       qtype: "single",
       stem: "当 Web 应用前面有 Nginx 反向代理时，应急日志溯源若在后端 PHP/Tomcat 日志发现源 IP 全显示为 127.0.0.1，定位真实攻击源应优先查哪里？",
       options: [
-        "重启一次系统即可自动变成真实 IP",
-        "检查前端 Nginx 的 access.log 或确认代理配置是否转发了 X-Real-IP / X-Forwarded-For",
-        "查看 /etc/resolv.conf",
-        "查看硬盘 SMART 状态"
+        "只取后端请求头里最左侧的地址，不检查转发链来源",
+        "核对入口代理访问日志及可信代理写入的转发记录",
+        "按后端连接对端直接归因，使用回环地址查询历史访问记录",
+        "只查后端域名解析缓存，用站点解析结果代替来访地址"
       ],
       answer: [1],
       explanation: "反代场景下前端 Nginx 访问日志的 $remote_addr 才记录真实来访者（或上一跳代理）地址；排查时也要警惕伪造的 X-Forwarded-For 请求头。",
@@ -464,12 +464,12 @@ window.EXTRA_DATA = {
       category: "网络配置",
       role: "AB",
       qtype: "single",
-      stem: "在路由器或交换机接口配置了只写一条 `permit tcp ... eq 80` 的访问控制列表（ACL）后，发现同网段 Ping 和 SSH 全部不通了，主要原因是什么？",
+      stem: "接口绑定入站白名单 ACL 后，跨网段 HTTP 仍可用，原本正常的 Ping 与 SSH 同时中断。列表中只有一条允许 TCP 目的端口 80 的规则，最可能的原因是什么？",
       options: [
-        "交换机不支持同时配置 TCP 和 ICMP",
-        "绝大多数设备 ACL 末尾都有一条隐含的 deny any（拒绝所有），未显式 permit 的其他流量会被全部丢弃",
-        "网线接触不良",
-        "80 端口占用过多带宽"
+        "TCP 端口匹配会把其他协议的访问统一转发给 Web 服务",
+        "未匹配放行项的管理和探测流量命中了末尾的隐式拒绝",
+        "应用访问控制列表会使现有管理服务自动切换监听端口",
+        "端口匹配规则会改变接口的 VLAN 归属，使主机路由失效"
       ],
       answer: [1],
       explanation: "无论是经典网络设备 ACL 还是部分白名单模型，末尾默认隐含拒绝一切未匹配流量；如果只需要拦某条坏流量，必须把其余允许流量或 permit ip any any 补齐。",
@@ -685,7 +685,6 @@ window.EXTRA_DATA = {
       prompt: "从当前目录 access.log 提取第一列客户端 IP，去重计数并按从大到小排序，取前 20 名。",
       hint: "组合 awk '{print $1}'、sort、uniq -c、sort -nr 和 head",
       answer: "awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -n 20",
-      mustTokens: [["awk"], ["$1"], ["access.log"], ["sort"], ["uniq"], ["-c"], ["-nr", "-rn", "-r"], ["head"]],
       explain: "先 sort 把相同 IP 排一起，uniq -c 才不会漏统计；再用 sort -nr 按数值降序排列。"
     },
     {
@@ -696,7 +695,6 @@ window.EXTRA_DATA = {
       prompt: "用扩展正则在 access.log 里不区分大小写搜出含 union、select、upload 或 .php 的行并带行号输出。",
       hint: "grep 常用参数 -i(忽略大小写) -n(行号) -E(扩展正则)",
       answer: "grep -inE \"union|select|upload|\\.php\" access.log",
-      mustTokens: [["grep", "egrep"], ["-inE", "-niE", "-Ein", "-E", "-n"], ["union"], ["select"], ["access.log"]],
       explain: "带 -n 可以顺便记下首次异常请求所在行号，再结合上下文查看完整攻击链。"
     },
     {
@@ -707,7 +705,6 @@ window.EXTRA_DATA = {
       prompt: "在 /var/www 下同时查找名字以点开头的隐藏文件，或最近 7 天内变动过的 .php 文件。",
       hint: "find /var/www ( -name '.*' -o -name '*.php' -mtime -7 )",
       answer: "find /var/www \\( -name \".*\" -o -name \"*.php\" -mtime -7 \\)",
-      mustTokens: [["find"], ["/var/www"], ["-name"], [".*"], ["-mtime", "-mmin", "-newer"], ["*.php"]],
       explain: "黑客喜欢把 WebShell 起名成 .cache.php 或藏在 uploads 等目录，用 -o 一次把隐藏文件和近期改过的 PHP 全扫出来。"
     },
     {
@@ -718,18 +715,16 @@ window.EXTRA_DATA = {
       prompt: "递归搜索 /var/www 下所有包含 eval(、system(、shell_exec( 或 base64_decode( 的文件及行号。",
       hint: "grep -rnE ... /var/www",
       answer: "grep -rnE \"eval\\(|system\\(|shell_exec\\(|base64_decode\\(\" /var/www",
-      mustTokens: [["grep", "rg"], ["-rnE", "-nrE", "-rn", "-r", "-E"], ["eval"], ["system"], ["/var/www"]],
       explain: "定位 WebShell 后别急着删，先截图/记路径和创建时间给任务一报告关用。"
     },
     {
       id: "cmd-ss-ports",
       role: "B",
       task: "task1",
-      title: "查看全部监听与连接端口及进程",
-      prompt: "用 ss 列出当前系统监听中的 TCP/UDP 数字端口与对应进程，或查看全部 TCP 连接与进程。",
-      hint: "ss -tulnp 或 ss -antp",
+      title: "查看监听端口及进程",
+      prompt: "用 ss 列出当前系统监听中的 TCP/UDP 数字端口与对应进程。",
+      hint: "同时选取 TCP 和 UDP，限定监听状态，显示数字端口和进程信息。",
       answer: "ss -tulnp",
-      mustTokens: [["ss", "netstat"], ["-tulnp", "-tunlp", "-antp", "-anp", "-tlpn", "-atnp"]],
       explain: "CentOS 8 / Ubuntu 22.04 默认不一定装 netstat，考场必须习惯用 ss -tulnp（查监听）和 ss -antp（查外联）。"
     },
     {
@@ -740,7 +735,6 @@ window.EXTRA_DATA = {
       prompt: "用一条 ps 命令查看全部进程、命令行、CPU/内存占用并显示父子进程树结构。",
       hint: "ps auxf 或 ps -ef --forest",
       answer: "ps auxf",
-      mustTokens: [["ps"], ["auxf", "axuf", "faux", "--forest", "-H"]],
       explain: "加了 f 可以一眼看出是不是 nginx / php-fpm / tomcat 下面挂着奇怪的 sh 或 /tmp 二进制。"
     },
     {
@@ -751,7 +745,6 @@ window.EXTRA_DATA = {
       prompt: "已知可疑进程 PID 为 2345，用 lsof 查它当前打开的文件、工作目录和网络套接字。",
       hint: "lsof -p <PID>",
       answer: "lsof -p 2345",
-      mustTokens: [["lsof"], ["-p"], ["2345"]],
       explain: "即使恶意可执行文件已经被黑客 unlink（显示 deleted），仍可通过 /proc/2345/exe 抢救出原始二进制样本。"
     },
     {
@@ -762,7 +755,6 @@ window.EXTRA_DATA = {
       prompt: "使用 awk 按冒号分隔检查 /etc/passwd，仅输出第 3 字段等于 0 的用户名与 UID。",
       hint: "awk -F: '$3==0 ...' /etc/passwd",
       answer: "awk -F: '$3==0 {print $1,$3}' /etc/passwd",
-      mustTokens: [["awk"], ["-F:", "-F :"], ["$3==0", "$3 == 0"], ["/etc/passwd"]],
       explain: "正常 Linux 只有 root 的 UID 为 0；如果多出一个同步用户 UID 也是 0，立刻排查清理。"
     },
     {
@@ -773,7 +765,6 @@ window.EXTRA_DATA = {
       prompt: "确认恶意账号名为 hackop 后，连同其家目录和邮箱文件一并彻底删除。",
       hint: "userdel 加哪个参数会连带删除家目录？",
       answer: "userdel -r hackop",
-      mustTokens: [["userdel"], ["-r"], ["hackop"]],
       explain: "仅 userdel 不加 -r 会残留 /home/hackop 及其 .ssh/ 公钥和历史文件，check 可能判定清理不彻底。"
     },
     {
@@ -784,7 +775,6 @@ window.EXTRA_DATA = {
       prompt: "查看系统里所有处于 enabled 状态的 service 单元，排查攻击者植入的自启后门。",
       hint: "systemctl list-unit-files --type=service --state=enabled",
       answer: "systemctl list-unit-files --type=service --state=enabled",
-      mustTokens: [["systemctl"], ["list-unit-files"], ["service"], ["enabled"]],
       explain: "发现异常 .service 后按标准三步清：systemctl stop -> systemctl disable -> 删 /etc/systemd/system/ 下单元文件 -> systemctl daemon-reload。"
     },
     {
@@ -795,7 +785,6 @@ window.EXTRA_DATA = {
       prompt: "用 && 连接两条命令：先测试 Nginx 配置语法正确，通过后再平滑重载 nginx 服务。",
       hint: "nginx -t && systemctl reload nginx",
       answer: "nginx -t && systemctl reload nginx",
-      mustTokens: [["nginx"], ["-t"], ["systemctl"], ["reload", "restart"], ["nginx"]],
       explain: "切忌改完直接 restart 不测 -t，一旦配置文件少个分号就会导致 Nginx 挂掉，业务恢复/HTTP 200 Check 直接变 0 分。"
     },
     {
@@ -806,7 +795,6 @@ window.EXTRA_DATA = {
       prompt: "同时计算 site/backup/index.php.bak 与 /var/www/html/index.php 的 MD5 哈希比对，并用 curl -I 检查本机首页状态码。",
       hint: "md5sum 文件1 文件2 && curl -I http://127.0.0.1/",
       answer: "md5sum site/backup/index.php.bak /var/www/html/index.php && curl -I http://127.0.0.1/",
-      mustTokens: [["md5sum"], ["index.php.bak"], ["index.php"], ["curl"], ["-I", "-i", "-sI"], ["127.0.0.1", "localhost"]],
       explain: "两行哈希完全一致 + HTTP/1.1 200 OK，才算稳稳拿下任务一业务恢复 Check。"
     },
     {
@@ -817,7 +805,6 @@ window.EXTRA_DATA = {
       prompt: "在 firewalld 中添加永久 rich-rule 拒绝源 IP 192.168.10.99 的所有 ipv4 流量（记得别忘了最后 reload 才生效）。",
       hint: "firewall-cmd --permanent --add-rich-rule=... && firewall-cmd --reload",
       answer: "firewall-cmd --permanent --add-rich-rule='rule family=\"ipv4\" source address=\"192.168.10.99\" reject' && firewall-cmd --reload",
-      mustTokens: [["firewall-cmd"], ["--permanent"], ["--add-rich-rule"], ["192.168.10.99"], ["reject", "drop"], ["--reload"]],
       explain: "只加 --permanent 不 --reload 规则不会立即生效；不加 --permanent 重启服务就丢，两条必须成对敲。"
     },
 
@@ -830,7 +817,6 @@ window.EXTRA_DATA = {
       prompt: "使用 vol 对 memdump.lime 运行 banners.Banners 插件，获取 Ubuntu 内核字符串与镜像基址信息。",
       hint: "vol -f memdump.lime banners.Banners",
       answer: "vol -f memdump.lime banners.Banners",
-      mustTokens: [["vol", "vol.py", "python3"], ["-f"], ["memdump.lime"], ["banners", "linux.kmsg"]],
       explain: "任务二关卡 01 常直接要求提交系统内核版本，banners.Banners 最快给出准确内核字串。"
     },
     {
@@ -841,7 +827,6 @@ window.EXTRA_DATA = {
       prompt: "使用 vol 分别查看 memdump.lime 中的 Linux 进程列表（linux.pslist）或网络连接状态（linux.sockstat）。",
       hint: "vol -f memdump.lime linux.sockstat",
       answer: "vol -f memdump.lime linux.sockstat",
-      mustTokens: [["vol", "vol.py", "python3"], ["-f"], ["memdump.lime"], ["linux.sockstat", "linux.pslist", "linux.pstree", "netscan"]],
       explain: "linux.sockstat 能还原内存抓取瞬间恶意进程连向 C2 的目标 IP 与端口，再结合 linux.pslist 确定 PID 与路径。"
     },
     {
@@ -852,7 +837,6 @@ window.EXTRA_DATA = {
       prompt: "对磁盘镜像 disk.img 递归枚举文件信息并按 mactime 格式输出到 body.txt（再用 mactime 排序）。",
       hint: "fls -r -m / disk.img > body.txt && mactime -b body.txt -d > timeline.csv",
       answer: "fls -r -m / disk.img > body.txt && mactime -b body.txt -d > timeline.csv",
-      mustTokens: [["fls"], ["-r"], ["-m"], ["disk.img"], ["mactime"], ["-b"]],
       explain: "若 disk.img 是整盘而不是单分区镜像，先用 mmls disk.img 查分区起始扇区，再给 fls 加上 -o <扇区偏移>。"
     },
     {
@@ -863,7 +847,6 @@ window.EXTRA_DATA = {
       prompt: "在 fls 找到隐藏或已删除文件对应的 inode 编号 12845 后，用 icat 从 disk.img 提取导出为 out.bin。",
       hint: "icat disk.img 12845 > out.bin",
       answer: "icat disk.img 12845 > out.bin",
-      mustTokens: [["icat"], ["disk.img"], ["12845"], [">"]],
       explain: "只读离线提取不改写原始镜像，符合“保护原始证据”的取证铁律；导出后再算 sha256sum 校验。"
     },
     {
@@ -874,7 +857,6 @@ window.EXTRA_DATA = {
       prompt: "在终端用 tshark 对 traffic.pcap 输出 TCP 会话统计表（常用于秒定高频/大流量 C2 或反弹 Shell 连接）。",
       hint: "tshark -r traffic.pcap -q -z conv,tcp",
       answer: "tshark -r traffic.pcap -q -z conv,tcp",
-      mustTokens: [["tshark"], ["-r"], ["traffic.pcap"], ["-q"], ["-z"], ["conv,tcp"]],
       explain: "-q 不逐包刷屏，直接只打出最末尾的会话统计汇总，比直接 Wireshark 翻几万个包快得多。"
     },
     {
@@ -885,7 +867,6 @@ window.EXTRA_DATA = {
       prompt: "把 traffic.pcap 里面通过 HTTP 传输的文件导出保存到 ./http_out 目录。",
       hint: "tshark -r traffic.pcap --export-objects http,./http_out",
       answer: "tshark -r traffic.pcap --export-objects http,./http_out",
-      mustTokens: [["tshark"], ["-r"], ["traffic.pcap"], ["--export-objects"], ["http"]],
       explain: "WebShell 上传包、攻击载荷下载、压缩包泄密文件常常直接就能用这条命令行全套导出来。"
     },
     {
@@ -896,7 +877,6 @@ window.EXTRA_DATA = {
       prompt: "用 sha256sum 计算 sample.elf 的摘要并检索长度至少 6 的可打印字符串（过滤 http、/tmp 或 IP 类线索）。",
       hint: "sha256sum sample.elf && strings -n 6 sample.elf",
       answer: "sha256sum sample.elf && strings -n 6 sample.elf",
-      mustTokens: [["sha256sum", "md5sum"], ["sample.elf"], ["strings"], ["sample.elf"]],
       explain: "任何陌生可执行样本先算指纹 + file + strings + readelf 静态摸底，绝对不要直接在宿主上盲目执行。"
     },
     {
@@ -907,7 +887,6 @@ window.EXTRA_DATA = {
       prompt: "对 attach.jpg 检查元数据（exiftool）并用 binwalk 分析是否藏有夹带文件，如需自动拆包加什么参数？",
       hint: "binwalk -e attach.jpg（可先 exiftool attach.jpg 看备注）",
       answer: "binwalk -e attach.jpg",
-      mustTokens: [["binwalk", "foremost"], ["-e", "-Me", "-dd", "-i"], ["attach.jpg"]],
       explain: "图片尾部追加 zip、PNG 藏文件或 GIF 异常帧时，binwalk -e 能立刻拆出隐藏内容；LSB 隐写则补用 zsteg（PNG）或 Stegsolve。"
     },
 
@@ -920,7 +899,6 @@ window.EXTRA_DATA = {
       prompt: "对分配给本赛位的靶机 172.16.10.50 做快速端口服务版本识别（仅扫描常见端口或全端口）。",
       hint: "nmap -sV -T4 172.16.10.50",
       answer: "nmap -sV -T4 172.16.10.50",
-      mustTokens: [["nmap"], ["-sV", "-sC", "-A", "-p-"], ["172.16.10.50"]],
       explain: "再次提醒赛场红线：扫描前双人核对目标 IP，绝不扫描网段整段误触裁判机。"
     },
     {
@@ -931,7 +909,6 @@ window.EXTRA_DATA = {
       prompt: "拿到靶机普通账号权限后，检查当前用户能免密或带密码用 sudo 执行哪些程序。",
       hint: "两条字符的命令或加 id",
       answer: "sudo -l",
-      mustTokens: [["sudo"], ["-l"]],
       explain: "任务三 Linux 提权高频第一问就是 sudo -l，看清楚有没有 (ALL : ALL) NOPASSWD 或可利用的工具二进制。"
     },
     {
@@ -942,7 +919,6 @@ window.EXTRA_DATA = {
       prompt: "查找根目录下所有带 SUID 权限位的普通文件，并屏蔽无权限访问目录的报错输出。",
       hint: "find / -perm -u=s -type f 2>/dev/null",
       answer: "find / -perm -u=s -type f 2>/dev/null",
-      mustTokens: [["find"], ["/"], ["-perm"], ["-u=s", "-4000", "4000", "u=s"], ["2>/dev/null", "2> /dev/null"]],
       explain: "把输出和系统标配工具对照，重点盯 /usr/local/bin 或冷门编译程序。"
     },
     {
@@ -953,7 +929,6 @@ window.EXTRA_DATA = {
       prompt: "无互联网没有在线解码站时，用 python3 -c 一行解开 Base64 字符串 'ZmxhZ3tvZmZsaW5lfQ=='。",
       hint: "python3 -c \"import base64; print(base64.b64decode('...').decode())\"（或 echo ... | base64 -d）",
       answer: "python3 -c \"import base64; print(base64.b64decode('ZmxhZ3tvZmZsaW5lfQ==').decode())\"",
-      mustTokens: [["python3", "echo"], ["b64decode", "base64"], ["ZmxhZ3tvZmZsaW5lfQ=="]],
       explain: "赛场彻底断网，Base64/Hex/URL/ROT13/AES/异或全靠本地 Python3 一行命令或短脚本秒出，别依赖网页工具。"
     },
     {
@@ -964,7 +939,6 @@ window.EXTRA_DATA = {
       prompt: "判断一个没有扩展名的 file.bin 到底是什么格式（如 PNG/ZIP/ELF 或伪加密标记位），打印它前 32 字节十六进制。",
       hint: "xxd -l 32 file.bin 或 hexdump -C -n 32 file.bin",
       answer: "xxd -l 32 file.bin",
-      mustTokens: [["xxd", "hexdump"], ["file.bin"]],
       explain: "ZIP 伪加密标志位、PNG 受损宽高（IHDR 块）、ELF 魔数 \\x7fELF，看文件头一眼定乾坤。"
     }
   ],
